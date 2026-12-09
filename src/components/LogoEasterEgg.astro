@@ -1,12 +1,14 @@
 <canvas
   data-easter-canvas
   class="pointer-events-none fixed inset-0 z-[60] h-full w-full"
-  style="mix-blend-mode: difference;"
   aria-hidden="true"
 ></canvas>
 
 <script is:inline>
   (function () {
+    if (window.__logoEasterEggBound) return;
+    window.__logoEasterEggBound = true;
+
     const MAX_RIPPLES = 3;
     const MAX_SPRITES = 28;
     const MAX_TRAILS = 90;
@@ -15,10 +17,17 @@
     let rafId = 0;
     let lastTime = 0;
     let lastRippleAt = 0;
-    let resizeHandler = null;
+    let framesRendered = 0;
+    let totalTriggered = 0;
     let ripples = [];
     let sprites = [];
     let trailDots = [];
+
+    let canvas = null;
+    let ctx = null;
+    let width = window.innerWidth;
+    let height = window.innerHeight;
+    let dpr = Math.min(window.devicePixelRatio || 1, 1.5);
 
     // 11x7 Pixel Raven (2 wing frames)
     const RAVEN_UP = [
@@ -53,121 +62,121 @@
       return min + Math.random() * (max - min);
     }
 
-    function initEasterEgg() {
-      const canvas = document.querySelector('[data-easter-canvas]');
-      if (!canvas) return;
-      const ctx = canvas.getContext('2d');
+    function syncCanvas() {
+      canvas = document.querySelector('[data-easter-canvas]');
+      if (!canvas) {
+        ctx = null;
+        return;
+      }
+      ctx = canvas.getContext('2d');
       if (!ctx) return;
 
-      let width = window.innerWidth;
-      let height = window.innerHeight;
-      let dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      width = window.innerWidth;
+      height = window.innerHeight;
+      dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
 
-      function resize() {
-        width = window.innerWidth;
-        height = window.innerHeight;
-        dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-        canvas.width = Math.round(width * dpr);
-        canvas.height = Math.round(height * dpr);
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    function pushTrail(x, y, size, vx, vy, now) {
+      if (trailDots.length >= MAX_TRAILS) {
+        trailDots.shift();
       }
+      trailDots.push({
+        x: x,
+        y: y,
+        vx: vx,
+        vy: vy,
+        size: size,
+        born: now,
+      });
+    }
 
-      if (resizeHandler) {
-        window.removeEventListener('resize', resizeHandler);
-      }
-      resizeHandler = resize;
-      resize();
-      window.addEventListener('resize', resize);
-
-      function pushTrail(x, y, size, vx, vy, now) {
-        if (trailDots.length >= MAX_TRAILS) {
-          trailDots.shift();
-        }
-        trailDots.push({
-          x: x,
-          y: y,
-          vx: vx,
-          vy: vy,
-          size: size,
-          born: now,
-        });
-      }
-
-      function drawPixelMatrix(matrix, x, y, px, alpha, angle) {
-        ctx.save();
-        ctx.translate(x, y);
-        if (angle) ctx.rotate(angle);
-        ctx.fillStyle = 'rgba(255, 255, 255, ' + alpha.toFixed(3) + ')';
-        const rows = matrix.length;
-        const cols = matrix[0].length;
-        const ox = (-cols * px) / 2;
-        const oy = (-rows * px) / 2;
-        for (let r = 0; r < rows; r++) {
-          for (let c = 0; c < cols; c++) {
-            if (matrix[r][c] === '1') {
-              ctx.fillRect(ox + c * px, oy + r * px, px - 0.5, px - 0.5);
-            }
+    function drawPixelMatrix(matrix, x, y, px, rgb, alpha, angle) {
+      ctx.save();
+      ctx.translate(x, y);
+      if (angle) ctx.rotate(angle);
+      ctx.fillStyle = 'rgba(' + rgb + ', ' + alpha.toFixed(3) + ')';
+      const rows = matrix.length;
+      const cols = matrix[0].length;
+      const ox = (-cols * px) / 2;
+      const oy = (-rows * px) / 2;
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          if (matrix[r][c] === '1') {
+            ctx.fillRect(ox + c * px, oy + r * px, px - 0.5, px - 0.5);
           }
         }
-        ctx.restore();
+      }
+      ctx.restore();
+    }
+
+    function drawWirePolyhedron(x, y, size, rotX, rotY, rgb, alpha) {
+      const verts = [
+        [0, -1, 0],
+        [1, 0, 0],
+        [0, 0, 1],
+        [-1, 0, 0],
+        [0, 0, -1],
+        [0, 1, 0],
+      ];
+      const edges = [
+        [0, 1],
+        [0, 2],
+        [0, 3],
+        [0, 4],
+        [5, 1],
+        [5, 2],
+        [5, 3],
+        [5, 4],
+        [1, 2],
+        [2, 3],
+        [3, 4],
+        [4, 1],
+      ];
+      const cosY = Math.cos(rotY);
+      const sinY = Math.sin(rotY);
+      const cosX = Math.cos(rotX);
+      const sinX = Math.sin(rotX);
+
+      const projected = new Array(verts.length);
+      for (let i = 0; i < verts.length; i++) {
+        const v = verts[i];
+        const x1 = v[0] * cosY - v[2] * sinY;
+        const z1 = v[0] * sinY + v[2] * cosY;
+        const y2 = v[1] * cosX - z1 * sinX;
+        projected[i] = [x + x1 * size, y + y2 * size];
       }
 
-      function drawWirePolyhedron(x, y, size, rotX, rotY, alpha) {
-        const verts = [
-          [0, -1, 0],
-          [1, 0, 0],
-          [0, 0, 1],
-          [-1, 0, 0],
-          [0, 0, -1],
-          [0, 1, 0],
-        ];
-        const edges = [
-          [0, 1],
-          [0, 2],
-          [0, 3],
-          [0, 4],
-          [5, 1],
-          [5, 2],
-          [5, 3],
-          [5, 4],
-          [1, 2],
-          [2, 3],
-          [3, 4],
-          [4, 1],
-        ];
-        const cosY = Math.cos(rotY);
-        const sinY = Math.sin(rotY);
-        const cosX = Math.cos(rotX);
-        const sinX = Math.sin(rotX);
-
-        const projected = new Array(verts.length);
-        for (let i = 0; i < verts.length; i++) {
-          const v = verts[i];
-          const x1 = v[0] * cosY - v[2] * sinY;
-          const z1 = v[0] * sinY + v[2] * cosY;
-          const y2 = v[1] * cosX - z1 * sinX;
-          projected[i] = [x + x1 * size, y + y2 * size];
-        }
-
-        ctx.strokeStyle = 'rgba(255, 255, 255, ' + alpha.toFixed(3) + ')';
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        for (let i = 0; i < edges.length; i++) {
-          const e = edges[i];
-          ctx.moveTo(projected[e[0]][0], projected[e[0]][1]);
-          ctx.lineTo(projected[e[1]][0], projected[e[1]][1]);
-        }
-        ctx.stroke();
-
-        ctx.fillStyle = 'rgba(255, 255, 255, ' + alpha.toFixed(3) + ')';
-        for (let i = 0; i < projected.length; i++) {
-          ctx.fillRect(projected[i][0] - 1.5, projected[i][1] - 1.5, 3, 3);
-        }
+      ctx.strokeStyle = 'rgba(' + rgb + ', ' + alpha.toFixed(3) + ')';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      for (let i = 0; i < edges.length; i++) {
+        const e = edges[i];
+        ctx.moveTo(projected[e[0]][0], projected[e[0]][1]);
+        ctx.lineTo(projected[e[1]][0], projected[e[1]][1]);
       }
+      ctx.stroke();
 
-      function tick(now) {
-        const dt = lastTime ? Math.min((now - lastTime) / 1000, 0.05) : 0.016;
+      ctx.fillStyle = 'rgba(' + rgb + ', ' + alpha.toFixed(3) + ')';
+      for (let i = 0; i < projected.length; i++) {
+        ctx.fillRect(projected[i][0] - 1.5, projected[i][1] - 1.5, 3, 3);
+      }
+    }
+
+    function tick() {
+      rafId = 0;
+      if (!ctx || !canvas) return;
+
+      try {
+        const now = performance.now();
+        const dt = lastTime ? Math.max(0, Math.min((now - lastTime) / 1000, 0.05)) : 0.016;
         lastTime = now;
+        framesRendered += 1;
+
+        const isDark = document.documentElement.classList.contains('dark');
+        const rgb = isDark ? '255, 255, 255' : '10, 10, 10';
 
         ctx.clearRect(0, 0, width, height);
 
@@ -176,20 +185,22 @@
         const nextRipples = [];
         for (let i = 0; i < ripples.length; i++) {
           const r = ripples[i];
-          const age = (now - r.start) / 1000;
+          const age = Math.max(0, (now - r.start) / 1000);
           if (age > r.duration) continue;
           nextRipples.push(r);
 
-          const progress = age / r.duration;
+          const progress = Math.min(1, age / r.duration);
           const radius = progress * r.maxRadius;
           const band = 44;
           const fade = Math.pow(1 - progress, 1.35);
 
-          ctx.beginPath();
-          ctx.arc(r.x, r.y, radius, 0, Math.PI * 2);
-          ctx.strokeStyle = 'rgba(255, 255, 255, ' + (0.34 * fade).toFixed(3) + ')';
-          ctx.lineWidth = 1.2;
-          ctx.stroke();
+          if (radius > 0.5) {
+            ctx.beginPath();
+            ctx.arc(r.x, r.y, radius, 0, Math.PI * 2);
+            ctx.strokeStyle = 'rgba(' + rgb + ', ' + (0.28 * fade).toFixed(3) + ')';
+            ctx.lineWidth = 1.2;
+            ctx.stroke();
+          }
 
           const minR = Math.max(0, radius - band);
           const maxR = radius + band;
@@ -222,7 +233,7 @@
               }
             }
           }
-          ctx.strokeStyle = 'rgba(255, 255, 255, ' + (0.65 * fade).toFixed(3) + ')';
+          ctx.strokeStyle = 'rgba(' + rgb + ', ' + (0.58 * fade).toFixed(3) + ')';
           ctx.lineWidth = 1;
           ctx.stroke();
         }
@@ -232,13 +243,13 @@
         const nextDots = [];
         for (let d = 0; d < trailDots.length; d++) {
           const dot = trailDots[d];
-          const age = (now - dot.born) / 1000;
+          const age = Math.max(0, (now - dot.born) / 1000);
           if (age > 0.55) continue;
           dot.x += dot.vx * dt;
           dot.y += dot.vy * dt;
           nextDots.push(dot);
-          const a = (1 - age / 0.55) * 0.72;
-          ctx.fillStyle = 'rgba(255, 255, 255, ' + a.toFixed(3) + ')';
+          const a = (1 - age / 0.55) * 0.68;
+          ctx.fillStyle = 'rgba(' + rgb + ', ' + a.toFixed(3) + ')';
           ctx.fillRect(dot.x, dot.y, dot.size, dot.size);
         }
         trailDots = nextDots;
@@ -247,7 +258,7 @@
         const nextSprites = [];
         for (let s = 0; s < sprites.length; s++) {
           const sp = sprites[s];
-          const age = (now - sp.start) / 1000;
+          const age = Math.max(0, (now - sp.start) / 1000);
           if (
             age > sp.duration ||
             sp.x > width + 80 ||
@@ -258,13 +269,11 @@
           }
 
           if (sp.kind === 0) {
-            // Pixel Raven: gliding sinusoidal flight with random curve
             sp.x += sp.vx * dt;
             sp.baseY += sp.vy * dt;
             sp.vy += sp.curve * dt;
             sp.y = sp.baseY + Math.sin(age * sp.freq + sp.phase) * sp.amp;
           } else {
-            // Ballistic projectile with gravity & bottom-edge bounce
             sp.vy += sp.gravity * dt;
             sp.x += sp.vx * dt;
             sp.y += sp.vy * dt;
@@ -308,7 +317,7 @@
           if (sp.kind === 0) {
             const frame = Math.floor(age * sp.flapSpeed) % 2 === 0 ? RAVEN_UP : RAVEN_DOWN;
             const tilt = Math.atan2(sp.vy, sp.vx) * 0.45 + Math.cos(age * sp.freq) * 0.12;
-            drawPixelMatrix(frame, sp.x, sp.y, 3.8 * sp.scale, fade * 0.95, tilt);
+            drawPixelMatrix(frame, sp.x, sp.y, 3.8 * sp.scale, rgb, fade * 0.92, tilt);
           } else if (sp.kind === 1) {
             drawWirePolyhedron(
               sp.x,
@@ -316,97 +325,118 @@
               16 * sp.scale,
               sp.angle * 0.75,
               sp.angle,
-              fade * 0.92,
+              rgb,
+              fade * 0.88,
             );
           } else {
-            drawPixelMatrix(TUMBLER, sp.x, sp.y, 3.5 * sp.scale, fade * 0.95, sp.angle);
+            drawPixelMatrix(TUMBLER, sp.x, sp.y, 3.5 * sp.scale, rgb, fade * 0.92, sp.angle);
           }
         }
         sprites = nextSprites;
+      } catch (err) {
+        ripples = [];
+        sprites = [];
+        trailDots = [];
+      }
 
-        if (ripples.length > 0 || sprites.length > 0 || trailDots.length > 0) {
-          rafId = requestAnimationFrame(tick);
+      if (ripples.length > 0 || sprites.length > 0 || trailDots.length > 0) {
+        rafId = requestAnimationFrame(tick);
+      } else {
+        lastTime = 0;
+      }
+    }
+
+    window.__triggerLogoBurst = function (originX, originY) {
+      if (!ctx || !canvas) syncCanvas();
+      if (!ctx || !canvas) return;
+
+      const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const x = typeof originX === 'number' ? originX : 64;
+      const y = typeof originY === 'number' ? originY : 36;
+      const now = performance.now();
+      totalTriggered += 1;
+
+      if (now - lastRippleAt >= RIPPLE_COOLDOWN_MS) {
+        lastRippleAt = now;
+        if (ripples.length >= MAX_RIPPLES) {
+          ripples.shift();
+        }
+        ripples.push({
+          x: x,
+          y: y,
+          start: now,
+          duration: reduced ? 0.5 : 1.15,
+          maxRadius: reduced ? 150 : Math.hypot(width, height) * 0.58,
+        });
+      }
+
+      if (!reduced) {
+        if (sprites.length >= MAX_SPRITES) {
+          sprites.shift();
+        }
+
+        const kind = Math.floor(Math.random() * 3);
+        const scale = rand(0.84, 1.24);
+        const spawnX = x + rand(-4, 18);
+        const spawnY = y + rand(-4, 12);
+
+        if (kind === 0) {
+          const angle = rand(-0.32, 0.52);
+          const speed = rand(280, 620);
+          sprites.push({
+            kind: 0,
+            scale: scale,
+            start: now,
+            duration: rand(2.4, 3.6),
+            x: spawnX,
+            y: spawnY,
+            baseY: spawnY,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            curve: rand(-45, 75),
+            amp: rand(18, 68),
+            freq: rand(3.2, 7.2),
+            phase: rand(0, Math.PI * 2),
+            flapSpeed: rand(7.5, 11.5),
+          });
         } else {
-          rafId = 0;
-          lastTime = 0;
+          sprites.push({
+            kind: kind,
+            scale: scale,
+            start: now,
+            duration: rand(2.6, 4.0),
+            x: spawnX,
+            y: spawnY,
+            vx: rand(160, 640),
+            vy: rand(-260, 180),
+            gravity: rand(460, 840),
+            angle: rand(0, Math.PI * 2),
+            spin: (Math.random() > 0.5 ? 1 : -1) * rand(4.5, 11.5),
+            restitution: rand(0.54, 0.76),
+            bounces: 0,
+            maxBounces: Math.floor(rand(1, 4)),
+          });
         }
       }
 
-      window.__triggerLogoBurst = function (originX, originY) {
-        const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        const x = typeof originX === 'number' ? originX : 64;
-        const y = typeof originY === 'number' ? originY : 36;
-        const now = performance.now();
+      if (!rafId) {
+        lastTime = now;
+        rafId = requestAnimationFrame(tick);
+      }
+    };
 
-        if (now - lastRippleAt >= RIPPLE_COOLDOWN_MS) {
-          lastRippleAt = now;
-          if (ripples.length >= MAX_RIPPLES) {
-            ripples.shift();
-          }
-          ripples.push({
-            x: x,
-            y: y,
-            start: now,
-            duration: reduced ? 0.5 : 1.15,
-            maxRadius: reduced ? 150 : Math.hypot(width, height) * 0.58,
-          });
-        }
-
-        if (!reduced) {
-          if (sprites.length >= MAX_SPRITES) {
-            sprites.shift();
-          }
-
-          const kind = Math.floor(Math.random() * 3);
-          const scale = rand(0.84, 1.24);
-          const spawnX = x + rand(-4, 18);
-          const spawnY = y + rand(-4, 12);
-
-          if (kind === 0) {
-            const angle = rand(-0.32, 0.52);
-            const speed = rand(280, 620);
-            sprites.push({
-              kind: 0,
-              scale: scale,
-              start: now,
-              duration: rand(2.4, 3.6),
-              x: spawnX,
-              y: spawnY,
-              baseY: spawnY,
-              vx: Math.cos(angle) * speed,
-              vy: Math.sin(angle) * speed,
-              curve: rand(-45, 75),
-              amp: rand(18, 68),
-              freq: rand(3.2, 7.2),
-              phase: rand(0, Math.PI * 2),
-              flapSpeed: rand(7.5, 11.5),
-            });
-          } else {
-            sprites.push({
-              kind: kind,
-              scale: scale,
-              start: now,
-              duration: rand(2.6, 4.0),
-              x: spawnX,
-              y: spawnY,
-              vx: rand(160, 640),
-              vy: rand(-260, 180),
-              gravity: rand(460, 840),
-              angle: rand(0, Math.PI * 2),
-              spin: (Math.random() > 0.5 ? 1 : -1) * rand(4.5, 11.5),
-              restitution: rand(0.54, 0.76),
-              bounces: 0,
-              maxBounces: Math.floor(rand(1, 4)),
-            });
-          }
-        }
-
-        if (!rafId) {
-          lastTime = now;
-          rafId = requestAnimationFrame(tick);
-        }
+    window.__logoEasterEggStats = function () {
+      return {
+        active: rafId !== 0,
+        sprites: sprites.length,
+        ripples: ripples.length,
+        trails: trailDots.length,
+        framesRendered: framesRendered,
+        totalTriggered: totalTriggered,
       };
-    }
+    };
+
+    window.addEventListener('resize', syncCanvas);
 
     document.addEventListener('astro:before-swap', function () {
       if (rafId) {
@@ -419,7 +449,8 @@
       trailDots = [];
     });
 
-    document.addEventListener('DOMContentLoaded', initEasterEgg);
-    document.addEventListener('astro:page-load', initEasterEgg);
+    document.addEventListener('DOMContentLoaded', syncCanvas);
+    document.addEventListener('astro:page-load', syncCanvas);
+    syncCanvas();
   })();
 </script>

@@ -12,7 +12,7 @@ const items = [
     href: '/translator/',
     cta: 'Open tool →',
     ctaZh: '打开工具 →',
-    plateClass: 'bg-surface-elevated p-0',
+    plateClass: 'border border-[var(--border)] bg-surface-elevated p-0',
     imgClass:
       'h-full w-full object-cover object-center transition-transform duration-300 group-hover:scale-[1.03]',
   },
@@ -26,9 +26,9 @@ const items = [
     href: 'https://github.com/Kang-Zhaoyuan/SHPSG-ParticleGenerator',
     cta: 'View source ↗',
     ctaZh: '查看源码 ↗',
-    plateClass: 'bg-white p-2',
+    plateClass: 'border border-[var(--border)] bg-[#f2f2f2] p-0 dark:bg-[#0d0d0d]',
     imgClass:
-      'h-full w-full object-contain transition-transform duration-300 group-hover:scale-[1.03]',
+      'h-full w-full object-cover scale-[1.08] transition-transform duration-300 group-hover:scale-[1.12] dark:invert dark:hue-rotate-180',
   },
   {
     title: 'NetEase Album Exporter',
@@ -40,7 +40,7 @@ const items = [
     href: 'https://github.com/Kang-Zhaoyuan/NetEase_Album_Wall',
     cta: 'View source ↗',
     ctaZh: '查看源码 ↗',
-    plateClass: 'bg-white p-5',
+    plateClass: 'border border-transparent bg-transparent p-0',
     imgClass:
       'h-full w-full object-contain transition-transform duration-300 group-hover:scale-[1.04]',
   },
@@ -82,7 +82,7 @@ const items = [
               <a
                 {...linkProps}
                 class:list={[
-                  'group flex aspect-square w-36 items-center justify-center overflow-hidden border border-[var(--border)] sm:w-full',
+                  'group flex aspect-square w-36 items-center justify-center overflow-hidden sm:w-full',
                   item.plateClass,
                 ]}
               >

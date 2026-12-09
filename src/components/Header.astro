@@ -28,7 +28,7 @@ const zhNames: Record<string, string> = {
   <div
     class="mx-auto flex h-[4.5rem] max-w-7xl items-center justify-between gap-1.5 px-3.5 sm:gap-4 sm:px-10"
   >
-    <div class="flex min-w-0 items-center gap-2 sm:gap-2.5">
+    <div class="flex min-w-0 select-none items-center gap-2 sm:gap-2.5">
       <button
         type="button"
         data-logo-trigger
@@ -192,6 +192,9 @@ const zhNames: Record<string, string> = {
 
 <script is:inline>
   (function () {
+    if (window.__siteHeaderBound) return;
+    window.__siteHeaderBound = true;
+
     let scrollCleanup = null;
 
     function applyLanguage(lang) {
@@ -233,6 +236,9 @@ const zhNames: Record<string, string> = {
       const logoBtn = document.querySelector('[data-logo-trigger]');
       if (logoBtn && logoBtn.getAttribute('data-bound') !== 'true') {
         logoBtn.setAttribute('data-bound', 'true');
+        logoBtn.addEventListener('mousedown', function (e) {
+          e.preventDefault();
+        });
         logoBtn.addEventListener('click', function () {
           triggerBurstFromElement(logoBtn);
         });
@@ -286,5 +292,6 @@ const zhNames: Record<string, string> = {
 
     document.addEventListener('DOMContentLoaded', bindHeader);
     document.addEventListener('astro:page-load', bindHeader);
+    bindHeader();
   })();
 </script>

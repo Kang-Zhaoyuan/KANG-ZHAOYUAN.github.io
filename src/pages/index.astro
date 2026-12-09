@@ -26,7 +26,7 @@ const tools = [
     zhCta: '打开工具 →',
     isExternal: false,
     isStaticApp: true,
-    plateClass: 'bg-surface-elevated p-0',
+    plateClass: 'border border-[var(--border)] bg-surface-elevated p-0',
     imgClass:
       'h-full w-full object-cover object-center transition-transform duration-300 group-hover:scale-[1.03]',
   },
@@ -42,9 +42,9 @@ const tools = [
     zhCta: '查看源码 ↗',
     isExternal: true,
     isStaticApp: false,
-    plateClass: 'bg-white p-1.5',
+    plateClass: 'border border-[var(--border)] bg-[#f2f2f2] p-0 dark:bg-[#0d0d0d]',
     imgClass:
-      'h-full w-full object-contain transition-transform duration-300 group-hover:scale-[1.03]',
+      'h-full w-full object-cover scale-[1.08] transition-transform duration-300 group-hover:scale-[1.12] dark:invert dark:hue-rotate-180',
   },
   {
     title: 'NetEase Album Exporter',
@@ -58,7 +58,7 @@ const tools = [
     zhCta: '查看源码 ↗',
     isExternal: true,
     isStaticApp: false,
-    plateClass: 'bg-white p-3.5',
+    plateClass: 'border border-transparent bg-transparent p-0',
     imgClass:
       'h-full w-full object-contain transition-transform duration-300 group-hover:scale-[1.04]',
   },
@@ -74,8 +74,8 @@ const tools = [
 
     <div class="relative z-10 mx-auto w-full max-w-7xl px-6 sm:px-10">
       <div class="max-w-5xl">
-        <h1 class="hero-display font-display text-ink text-[clamp(3rem,7vw,6.25rem)] leading-[0.96] font-semibold tracking-[-0.025em]">
-          <span data-content-lang="en">{SITE.tagline}</span>
+        <h1 class="hero-display font-display text-ink text-[clamp(2.75rem,6.2vw,5.75rem)] leading-[0.98] font-semibold tracking-[-0.025em]">
+          <span data-content-lang="en">Wit beyond measure<br />is man's greatest treasure</span>
           <span data-content-lang="zh">过人的智慧<br />是人类最大的财富</span>
         </h1>
         <p
@@ -407,7 +407,7 @@ const tools = [
                 <a
                   {...linkProps}
                   class:list={[
-                    'group flex aspect-square w-32 items-center justify-center overflow-hidden border border-[var(--border)] sm:w-full',
+                    'group flex aspect-square w-32 items-center justify-center overflow-hidden sm:w-full',
                     tool.plateClass,
                   ]}
                 >
