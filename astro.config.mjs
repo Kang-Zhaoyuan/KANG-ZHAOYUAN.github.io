@@ -42,7 +42,6 @@ const serveTranslatorPlugin = {
 };
 
 export default defineConfig({site:'https://kang-zhaoyuan.github.io', redirects:{'/work/xv6-oslabs':'/work/course-labs'}, integrations:[sitemap()], vite:{plugins:[tailwindcss(), serveTranslatorPlugin]}, fonts:[
-{provider:fontProviders.google(),name:'Fraunces',cssVariable:'--ff-display',weights:['400','500','600'],styles:['normal','italic'],subsets:['latin']},
-{provider:fontProviders.google(),name:'Inter',cssVariable:'--ff-body',weights:['400','500','600'],subsets:['latin']},
-{provider:fontProviders.google(),name:'Space Mono',cssVariable:'--ff-mono',weights:['400','700'],subsets:['latin']}
+{provider:fontProviders.google(),name:'Cormorant Garamond',cssVariable:'--ff-display',weights:['500','600','700'],styles:['normal','italic'],subsets:['latin'],fallbacks:['Noto Serif SC','Source Han Serif SC','Songti SC','STSong','SimSun','Georgia','serif'],optimizedFallbacks:false},
+{provider:fontProviders.google(),name:'Inter',cssVariable:'--ff-body',weights:['400','500','600'],subsets:['latin'],fallbacks:['PingFang SC','Hiragino Sans GB','Microsoft YaHei','Noto Sans SC','sans-serif']}
 ]});

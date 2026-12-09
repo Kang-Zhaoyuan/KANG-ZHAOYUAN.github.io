@@ -17,64 +17,63 @@ const canonicalURL = new URL(Astro.url.pathname, Astro.site);
 const socialImage = new URL(image || '/media/flipo-poster.png', Astro.site);
 ---
 
-{/* Global Metadata */}
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="generator" content={Astro.generator} />
 <meta name="author" content={SITE.name} />
 
-{/* Canonical URL */}
 <link rel="canonical" href={canonicalURL} />
 
-{/* Primary Meta Tags */}
 <title>{fullTitle}</title>
 <meta name="title" content={fullTitle} />
 <meta name="description" content={description} />
 <link rel="sitemap" href="/sitemap-index.xml" />
 
-{/* Open Graph / Facebook */}
 <meta property="og:type" content="website" />
 <meta property="og:title" content={fullTitle} />
 <meta property="og:url" content={canonicalURL} />
 <meta property="og:description" content={description} />
 <meta property="og:image" content={socialImage} />
 
-{/* Twitter */}
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:url" content={canonicalURL} />
 <meta name="twitter:title" content={fullTitle} />
 <meta name="twitter:description" content={description} />
 <meta name="twitter:image" content={socialImage} />
 
-{/* Favicons */}
 <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-
-{/* Optional */}
 <meta name="robots" content="index, follow" />
 
-{/* Fonts API (Astro 5.x+)*/}
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link
+  rel="stylesheet"
+  href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@500;600;700&display=swap"
+/>
+
 <Font cssVariable="--ff-display" preload />
 <Font cssVariable="--ff-body" preload />
-<Font cssVariable="--ff-mono" />
 
-{/* Theme Toggle Script */}
 <script is:inline>
-  // Runs before first paint to avoid a flash of the wrong theme.
-  // Kept in sync by ThemeToggle.astro and re-applied after every
-  // view-transition navigation below.
   (function () {
-    const stored = localStorage.getItem('theme');
-    const theme =
-      stored ?? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-    document.documentElement.classList.toggle('dark', theme === 'dark');
+    function syncPreferences() {
+      try {
+        const storedTheme = localStorage.getItem('theme');
+        const theme =
+          storedTheme ??
+          (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        document.documentElement.classList.toggle('dark', theme === 'dark');
+
+        const storedLang = localStorage.getItem('language');
+        document.documentElement.lang = storedLang === 'zh' ? 'zh' : 'en';
+      } catch (e) {
+        document.documentElement.lang = 'en';
+      }
+    }
+
+    syncPreferences();
+    document.addEventListener('astro:after-swap', syncPreferences);
   })();
-  document.addEventListener('astro:after-swap', () => {
-    const stored = localStorage.getItem('theme');
-    const theme =
-      stored ?? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-    document.documentElement.classList.toggle('dark', theme === 'dark');
-  });
 </script>
 
-{/* View Transition API */}
 <ClientRouter />

@@ -1,32 +1,511 @@
----
-import {getCollection} from 'astro:content';
+﻿---
+import { getCollection } from 'astro:content';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import Button from '@/components/Button.astro';
-import WorkRow from '@/components/WorkRow.astro';
-import SectionHeading from '@/components/SectionHeading.astro';
-import {SITE} from '@/site.config';
-const all=await getCollection('work', ({data})=>!data.draft);
-const ids=['flipo-flip','chinese-report-polishing','cumcm-2026','course-labs'];
-const selected=ids.map(id=>all.find(entry=>entry.id===id)).filter((x):x is typeof all[number]=>!!x);
+import PhysicsFieldCanvas from '@/components/PhysicsFieldCanvas.astro';
+import { SITE } from '@/site.config';
+
+const workEntries = await getCollection('work', ({ data }) => !data.draft);
+const byId = new Map(workEntries.map((entry) => [entry.id, entry]));
+
+const flipo = byId.get('flipo-flip');
+const polishing = byId.get('chinese-report-polishing');
+const cumcm = byId.get('cumcm-2026');
+const labs = byId.get('course-labs');
+
+const tools = [
+  {
+    title: 'Granny Translator',
+    zhTitle: '是你奶奶！',
+    summary: 'A playful four-symbol text encoder and decoder.',
+    zhSummary: '用四种中文符号进行文本编码与解码的趣味工具。',
+    image: '/translator/Is_your_granny.gif',
+    alt: 'Granny Translator animation',
+    href: '/translator/',
+    cta: 'Open tool →',
+    zhCta: '打开工具 →',
+    isExternal: false,
+    isStaticApp: true,
+    plateClass: 'bg-surface-elevated p-0',
+    imgClass:
+      'h-full w-full object-cover object-center transition-transform duration-300 group-hover:scale-[1.03]',
+  },
+  {
+    title: 'Spherical Harmonic Particle Generator',
+    zhTitle: '球谐函数粒子生成器',
+    summary: 'Generate irregular 3D particles for geometry and packing studies.',
+    zhSummary: '利用球谐函数生成不规则三维颗粒模型。',
+    image: '/media/spherical-particle.png',
+    alt: 'Irregular particle mesh generated from spherical harmonics',
+    href: 'https://github.com/Kang-Zhaoyuan/SHPSG-ParticleGenerator',
+    cta: 'View source ↗',
+    zhCta: '查看源码 ↗',
+    isExternal: true,
+    isStaticApp: false,
+    plateClass: 'bg-white p-1.5',
+    imgClass:
+      'h-full w-full object-contain transition-transform duration-300 group-hover:scale-[1.03]',
+  },
+  {
+    title: 'NetEase Album Exporter',
+    zhTitle: '网易云专辑导出工具',
+    summary: 'Export saved NetEase Cloud Music albums to CSV.',
+    zhSummary: '将网易云音乐收藏专辑导出为 CSV 数据。',
+    image: '/media/netease-cloud-music.svg',
+    alt: 'NetEase Cloud Music icon',
+    href: 'https://github.com/Kang-Zhaoyuan/NetEase_Album_Wall',
+    cta: 'View source ↗',
+    zhCta: '查看源码 ↗',
+    isExternal: true,
+    isStaticApp: false,
+    plateClass: 'bg-white p-3.5',
+    imgClass:
+      'h-full w-full object-contain transition-transform duration-300 group-hover:scale-[1.04]',
+  },
+];
 ---
-<BaseLayout title={SITE.name}>
- <section class="mx-auto max-w-3xl px-6 pt-16 pb-16 sm:pt-24">
-  <p class="text-ink-soft mb-6 font-mono text-xs" data-zh="哈尔滨工业大学（深圳）">{SITE.status}</p>
-  <h1 class="font-display text-ink max-w-2xl text-4xl leading-[1.1] font-medium sm:text-5xl" data-zh="过人的智慧是人类最大的财富">{SITE.tagline}</h1>
-  <p class="text-ink-soft mt-4 w-full max-w-2xl text-right font-mono text-xs" data-zh="—— 罗伊纳·拉文克劳">— Rowena Ravenclaw</p>
-  <p class="text-ink-soft mt-6 max-w-xl" data-zh="哈尔滨工业大学（深圳）本科生，关注数值建模、物理仿真与计算机系统。这里展示我的工程与研究项目。">{SITE.description}</p>
-  <div class="mt-8 flex flex-wrap gap-3">
-   <Button href="/work"><span data-zh="查看项目 →">View the work →</span></Button>
-   <Button href="mailto:KangZhaoyuan0723@gmail.com" variant="ghost"><span data-zh="联系邮箱 ↗">Email ↗</span></Button>
-  </div>
- </section>
- <section class="mx-auto max-w-3xl px-6 pb-20">
-  <SectionHeading eyebrow="Selected work" count={selected.length}/>
-  {selected.map(entry=><WorkRow entry={entry}/>)}
- </section>
- <section class="mx-auto max-w-3xl px-6 pb-20">
-  <SectionHeading eyebrow="Tools & experiments" />
-  <a class="text-signal font-mono text-sm" href="/tools"><span data-zh="浏览工具 →">Explore tools →</span></a>
- </section>
- <section id="contact" class="mx-auto max-w-3xl px-6 pb-24"><SectionHeading eyebrow="Contact"/><a href="mailto:KangZhaoyuan0723@gmail.com" class="text-signal font-mono text-sm">KangZhaoyuan0723@gmail.com</a><p class="text-ink-soft mt-3 text-sm"><span data-zh="微信公众号">WeChat Official Account</span> · 过的慧人最的富</p></section>
+
+<BaseLayout title={SITE.name} heroBleed={true}>
+  <!-- Movement 1: Full-Bleed Theme-Adaptive Monochrome Hero -->
+  <section
+    class="bg-bg relative flex min-h-[92dvh] flex-col justify-end overflow-hidden border-b border-[var(--border)] pt-28 pb-12 sm:pb-16"
+  >
+    <PhysicsFieldCanvas />
+
+    <div class="relative z-10 mx-auto w-full max-w-7xl px-6 sm:px-10">
+      <div class="max-w-5xl">
+        <h1 class="hero-display font-display text-ink text-[clamp(3rem,7vw,6.25rem)] leading-[0.96] font-semibold tracking-[-0.025em]">
+          <span data-content-lang="en">{SITE.tagline}</span>
+          <span data-content-lang="zh">过人的智慧<br />是人类最大的财富</span>
+        </h1>
+        <p
+          class="quote-attribution font-display text-ink-muted mt-4 text-[length:var(--text-body)] italic"
+          data-zh="—— 罗伊纳·拉文克劳"
+        >
+          — Rowena Ravenclaw
+        </p>
+      </div>
+
+      <div class="mt-10 max-w-[50ch] lg:mt-12">
+        <p
+          class="text-ink-muted text-[length:var(--text-body)]"
+          data-zh="康钊源，哈尔滨工业大学（深圳）本科生。专注数值建模、物理仿真与计算机系统。"
+        >
+          Zhaoyuan Kang, undergraduate at Harbin Institute of Technology, Shenzhen. Exploring
+          numerical modeling, physical simulation, and computer systems.
+        </p>
+        <div class="mt-6">
+          <Button href="/work" variant="primary">
+            <span data-zh="浏览精选项目 →">Explore selected work →</span>
+          </Button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Movement 2: Selected Work Editorial Exhibition -->
+  <section id="selected-work" class="mx-auto max-w-7xl px-6 py-24 sm:px-10 sm:py-32">
+    <div
+      class="flex flex-wrap items-baseline justify-between gap-4 border-b border-[var(--border)] pb-6"
+      data-reveal
+    >
+      <h2
+        class="font-display text-ink text-[length:var(--text-heading)] leading-[1.12] font-semibold tracking-[-0.02em]"
+        data-zh="精选项目"
+      >
+        Selected work
+      </h2>
+      <a
+        href="/work"
+        class="text-ink hover:text-ink-muted text-[length:var(--text-sm)] font-medium underline underline-offset-4 transition-colors duration-150"
+        data-zh="全部项目 →"
+      >
+        All projects →
+      </a>
+    </div>
+
+    {
+      flipo && (
+        <article
+          class="grid grid-cols-1 gap-8 border-b border-[var(--border)] py-14 lg:grid-cols-12 lg:items-center lg:gap-12 lg:py-20"
+          data-reveal
+        >
+          <a
+            href={`/work/${flipo.id}`}
+            class="group bg-surface-elevated block overflow-hidden border border-[var(--border)] lg:col-span-7"
+          >
+            <img
+              src={flipo.data.cover}
+              alt="Flipo Flip video tracking and rolling contact analysis"
+              class="aspect-[16/10] w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.02]"
+              loading="eager"
+            />
+          </a>
+          <div class="flex flex-col justify-center lg:col-span-5">
+            <p class="text-ink-muted text-[length:var(--text-sm)]" data-zh="研究与仿真">
+              {flipo.data.role}
+            </p>
+            <h3 class="font-display text-ink mt-2 text-[length:var(--text-heading)] leading-[1.15] font-semibold tracking-[-0.02em]">
+              <a
+                href={`/work/${flipo.id}`}
+                class="hover:text-ink-muted transition-colors duration-150"
+              >
+                {flipo.data.title}
+              </a>
+            </h3>
+            <p
+              class="text-ink-muted mt-4 max-w-[46ch] text-[length:var(--text-body)]"
+              data-zh="结合实验、几何建模与仿真研究非对称翻滚动力学。"
+            >
+              {flipo.data.summary}
+            </p>
+            <p class="text-ink-muted mt-5 text-[length:var(--text-sm)]">
+              {flipo.data.tags.join(' · ')}
+            </p>
+            <div class="mt-6">
+              <a
+                href={`/work/${flipo.id}`}
+                class="text-ink hover:text-ink-muted inline-flex items-center gap-1.5 text-[length:var(--text-body)] font-medium underline underline-offset-4 transition-colors duration-150"
+                data-zh="阅读项目详情 →"
+              >
+                Read case study →
+              </a>
+            </div>
+          </div>
+        </article>
+      )
+    }
+
+    <!-- Equal-Height Diptych -->
+    <div class="grid grid-cols-1 gap-12 border-b border-[var(--border)] py-14 lg:grid-cols-12 lg:gap-12 lg:py-20">
+      {
+        polishing && (
+          <article class="flex flex-col lg:col-span-6" data-reveal>
+            <a
+              href={`/work/${polishing.id}`}
+              class="group flex h-64 items-center justify-center overflow-hidden border border-[var(--border)] bg-white p-4 sm:h-72 sm:p-6 lg:h-80"
+            >
+              {polishing.data.coverEn ? (
+                <>
+                  <img
+                    src={polishing.data.coverEn}
+                    alt="Multi-agent role isolation and six-stage review architecture"
+                    class="h-full w-full object-contain transition-transform duration-500 ease-out group-hover:scale-[1.02]"
+                    data-content-lang="en"
+                    loading="lazy"
+                  />
+                  <img
+                    src={polishing.data.cover}
+                    alt="多 Agent 角色隔离与六阶段递进审改流程架构图"
+                    class="h-full w-full object-contain transition-transform duration-500 ease-out group-hover:scale-[1.02]"
+                    data-content-lang="zh"
+                    loading="lazy"
+                  />
+                </>
+              ) : (
+                <img
+                  src={polishing.data.cover}
+                  alt="Multi-agent role isolation and six-stage review architecture"
+                  class="h-full w-full object-contain transition-transform duration-500 ease-out group-hover:scale-[1.02]"
+                  loading="lazy"
+                />
+              )}
+            </a>
+            <p class="text-ink-muted mt-6 text-[length:var(--text-sm)]" data-zh="Agent 工作流与技术写作">
+              {polishing.data.role}
+            </p>
+            <h3 class="font-display text-ink mt-2 text-[length:var(--text-heading)] leading-[1.15] font-semibold tracking-[-0.02em]">
+              <a
+                href={`/work/${polishing.id}`}
+                class="hover:text-ink-muted transition-colors duration-150"
+              >
+                {polishing.data.title}
+              </a>
+            </h3>
+            <p
+              class="text-ink-muted mt-3 max-w-[54ch] text-[length:var(--text-body)]"
+              data-zh="专为理工科实验报告打造的中文写作去 AI 味 Agent Skill 与自动化审改工作流。"
+            >
+              {polishing.data.summary}
+            </p>
+            <p class="text-ink-muted mt-4 text-[length:var(--text-sm)]">
+              {polishing.data.tags.join(' · ')}
+            </p>
+            <div class="mt-5">
+              <a
+                href={`/work/${polishing.id}`}
+                class="text-ink hover:text-ink-muted inline-flex items-center gap-1.5 text-[length:var(--text-body)] font-medium underline underline-offset-4 transition-colors duration-150"
+                data-zh="阅读项目详情 →"
+              >
+                Read case study →
+              </a>
+            </div>
+          </article>
+        )
+      }
+
+      {
+        cumcm && (
+          <article class="flex flex-col lg:col-span-6" data-reveal>
+            <a
+              href={`/work/${cumcm.id}`}
+              class="group flex h-64 items-center justify-center overflow-hidden border border-[var(--border)] bg-white p-4 sm:h-72 sm:p-6 lg:h-80"
+            >
+              <img
+                src={cumcm.data.cover}
+                alt="Finite-volume control region and heat fluxes across boundaries"
+                class="h-full w-full object-contain transition-transform duration-500 ease-out group-hover:scale-[1.02]"
+                loading="lazy"
+              />
+            </a>
+            <p class="text-ink-muted mt-6 text-[length:var(--text-sm)]" data-zh="数学建模与数值计算">
+              {cumcm.data.role}
+            </p>
+            <h3 class="font-display text-ink mt-2 text-[length:var(--text-heading)] leading-[1.15] font-semibold tracking-[-0.02em]">
+              <a
+                href={`/work/${cumcm.id}`}
+                class="hover:text-ink-muted transition-colors duration-150"
+              >
+                {cumcm.data.title}
+              </a>
+            </h3>
+            <p
+              class="text-ink-muted mt-3 text-[length:var(--text-body)]"
+              data-zh="多孔介质干燥的热质耦合建模与有限体积数值求解。"
+            >
+              {cumcm.data.summary}
+            </p>
+            <p class="text-ink-muted mt-4 text-[length:var(--text-sm)]">
+              {cumcm.data.tags.join(' · ')}
+            </p>
+            <div class="mt-5">
+              <a
+                href={`/work/${cumcm.id}`}
+                class="text-ink hover:text-ink-muted inline-flex items-center gap-1.5 text-[length:var(--text-body)] font-medium underline underline-offset-4 transition-colors duration-150"
+                data-zh="阅读项目详情 →"
+              >
+                Read case study →
+              </a>
+            </div>
+          </article>
+        )
+      }
+    </div>
+
+    <!-- Systems Typographic Spread -->
+    {
+      labs && (
+        <article
+          class="grid grid-cols-1 gap-8 pt-14 lg:grid-cols-12 lg:items-start lg:gap-12 lg:pt-20"
+          data-reveal
+        >
+          <div class="flex flex-col justify-center lg:col-span-7">
+            <p class="text-ink-muted text-[length:var(--text-sm)]" data-zh="课程实验与系统编程">
+              {labs.data.role}
+            </p>
+            <h3 class="font-display text-ink mt-2 text-[length:var(--text-heading)] leading-[1.15] font-semibold tracking-[-0.02em]">
+              <a
+                href={`/work/${labs.id}`}
+                class="hover:text-ink-muted transition-colors duration-150"
+              >
+                {labs.data.title}
+              </a>
+            </h3>
+            <p
+              class="text-ink-muted mt-4 max-w-[54ch] text-[length:var(--text-body)]"
+              data-zh="涵盖 CSAPP 与 xv6-riscv 操作系统的本科课程实验。"
+            >
+              {labs.data.summary}
+            </p>
+            <div class="mt-6 flex flex-wrap items-center gap-6">
+              <a
+                href={`/work/${labs.id}`}
+                class="text-ink hover:text-ink-muted inline-flex items-center gap-1.5 text-[length:var(--text-body)] font-medium underline underline-offset-4 transition-colors duration-150"
+                data-zh="查看实验合集 →"
+              >
+                Read case study →
+              </a>
+              <a
+                href="/notes/xv6-lab1/"
+                class="text-ink-muted hover:text-ink text-[length:var(--text-sm)] font-medium underline underline-offset-4 transition-colors duration-150"
+                data-zh="xv6 Lab 1 笔记"
+              >
+                xv6 Lab 1 notes
+              </a>
+            </div>
+          </div>
+
+          <div class="border-t border-[var(--border)] pt-6 lg:col-span-5 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-10">
+            <dl class="space-y-4 text-[length:var(--text-body)]">
+              <div>
+                <dt class="font-display text-ink font-semibold" data-zh="CSAPP 实验">
+                  CSAPP Labs
+                </dt>
+                <dd
+                  class="text-ink-muted mt-1 text-[length:var(--text-sm)]"
+                  data-zh="位运算、汇编逆向、缓冲区溢出、Cache 模拟与动态内存分配器。"
+                >
+                  Data representation, assembly reverse engineering, cache simulation, shell, and malloc.
+                </dd>
+              </div>
+              <div>
+                <dt class="font-display text-ink font-semibold" data-zh="xv6 操作系统实验">
+                  xv6 OS Labs
+                </dt>
+                <dd
+                  class="text-ink-muted mt-1 text-[length:var(--text-sm)]"
+                  data-zh="Unix 工具、系统调用、页表、Trap 陷阱、写时复制与日志文件系统。"
+                >
+                  Unix utilities, syscalls, page tables, traps, copy-on-write, locks, and crash-safe logging.
+                </dd>
+              </div>
+            </dl>
+            <p class="text-ink-muted mt-5 text-[length:var(--text-sm)]">
+              {labs.data.tags.join(' · ')}
+            </p>
+          </div>
+        </article>
+      )
+    }
+  </section>
+
+  <!-- Movement 3: Full-Bleed Tinted Stage (Tools & Experiments) -->
+  <section class="bg-surface border-y border-[var(--border)] py-24 sm:py-32">
+    <div class="mx-auto max-w-7xl px-6 sm:px-10">
+      <div
+        class="flex flex-wrap items-baseline justify-between gap-4 border-b border-[var(--border)] pb-6"
+        data-reveal
+      >
+        <h2
+          class="font-display text-ink text-[length:var(--text-heading)] leading-[1.12] font-semibold tracking-[-0.02em]"
+          data-zh="工具与实验"
+        >
+          Tools and experiments
+        </h2>
+        <a
+          href="/tools"
+          class="text-ink hover:text-ink-muted text-[length:var(--text-sm)] font-medium underline underline-offset-4 transition-colors duration-150"
+          data-zh="浏览全部工具 →"
+        >
+          View all tools →
+        </a>
+      </div>
+
+      <div class="divide-y divide-[var(--border)]">
+        {
+          tools.map((tool) => {
+            const linkProps = {
+              href: tool.href,
+              ...(tool.isStaticApp ? { 'data-astro-reload': '' } : {}),
+              ...(tool.isExternal ? { target: '_blank', rel: 'noopener noreferrer' } : {}),
+            };
+            return (
+              <article
+                class="grid grid-cols-1 gap-6 py-8 sm:grid-cols-[8.5rem_1fr_auto] sm:items-center sm:gap-8 sm:py-10"
+                data-reveal
+              >
+                <a
+                  {...linkProps}
+                  class:list={[
+                    'group flex aspect-square w-32 items-center justify-center overflow-hidden border border-[var(--border)] sm:w-full',
+                    tool.plateClass,
+                  ]}
+                >
+                  <img
+                    src={tool.image}
+                    alt={tool.alt}
+                    loading="lazy"
+                    class={tool.imgClass}
+                  />
+                </a>
+                <div class="min-w-0">
+                  <h3 class="font-display text-ink text-[length:var(--text-body)] font-semibold">
+                    <a
+                      {...linkProps}
+                      class="hover:text-ink-muted transition-colors duration-150"
+                      data-zh={tool.zhTitle}
+                    >
+                      {tool.title}
+                    </a>
+                  </h3>
+                  <p
+                    class="text-ink-muted mt-1.5 max-w-[54ch] text-[length:var(--text-body)]"
+                    data-zh={tool.zhSummary}
+                  >
+                    {tool.summary}
+                  </p>
+                </div>
+                <div class="shrink-0">
+                  <a
+                    {...linkProps}
+                    class="text-ink hover:text-ink-muted inline-flex items-center gap-1.5 text-[length:var(--text-sm)] font-medium underline underline-offset-4 transition-colors duration-150"
+                    data-zh={tool.zhCta}
+                  >
+                    {tool.cta}
+                  </a>
+                </div>
+              </article>
+            );
+          })
+        }
+      </div>
+    </div>
+  </section>
+
+  <!-- Movement 4: Contact Band -->
+  <section id="contact" class="mx-auto max-w-7xl px-6 py-24 sm:px-10 sm:py-32">
+    <div class="grid grid-cols-1 gap-12 lg:grid-cols-12 lg:items-end" data-reveal>
+      <div class="lg:col-span-7">
+        <h2
+          class="font-display text-ink text-[length:var(--text-heading)] leading-[1.12] font-semibold tracking-[-0.02em]"
+          data-zh="保持联系"
+        >
+          Get in touch
+        </h2>
+        <p class="mt-5">
+          <a
+            href={`mailto:${SITE.email}`}
+            class="font-display text-ink hover:text-ink-muted text-[clamp(1.375rem,2.6vw,2.25rem)] font-semibold tracking-[-0.02em] break-all underline decoration-1 underline-offset-8 transition-colors duration-150"
+          >
+            {SITE.email}
+          </a>
+        </p>
+        <div class="mt-8">
+          <Button href={`mailto:${SITE.email}`} variant="primary">
+            <span data-zh="发送邮件 ↗">Send an email ↗</span>
+          </Button>
+        </div>
+      </div>
+
+      <div class="border-t border-[var(--border)] pt-6 lg:col-span-5 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-10">
+        <dl class="space-y-4 text-[length:var(--text-body)]">
+          <div>
+            <dt class="text-ink-muted text-[length:var(--text-sm)]" data-zh="学校与院系">Affiliation</dt>
+            <dd class="text-ink mt-0.5 font-medium" data-zh="哈尔滨工业大学（深圳）">
+              {SITE.status}
+            </dd>
+          </div>
+          <div>
+            <dt class="text-ink-muted text-[length:var(--text-sm)]" data-zh="微信公众号">
+              WeChat Official Account
+            </dt>
+            <dd class="text-ink mt-0.5 font-medium">{SITE.wechat}</dd>
+          </div>
+          <div>
+            <dt class="text-ink-muted text-[length:var(--text-sm)]">GitHub</dt>
+            <dd class="mt-0.5">
+              <a
+                href={SITE.github}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="text-ink hover:text-ink-muted font-medium underline underline-offset-4 transition-colors duration-150"
+              >
+                @Kang-Zhaoyuan ↗
+              </a>
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </div>
+  </section>
 </BaseLayout>

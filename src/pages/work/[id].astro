@@ -1,45 +1,184 @@
 ---
-import {getCollection,getEntry,render,type CollectionEntry} from 'astro:content';
+import { getCollection, getEntry, render, type CollectionEntry } from 'astro:content';
 import BaseLayout from '@/layouts/BaseLayout.astro';
 import Button from '@/components/Button.astro';
-export async function getStaticPaths(){
- const entries=await getCollection('work',({data})=>!data.draft);
- const zh=await getCollection('workZh');
- return entries.map(entry=>({params:{id:entry.id},props:{entry,zhEntry:zh.find(x=>x.id===entry.id)}}));
+
+export async function getStaticPaths() {
+  const entries = await getCollection('work', ({ data }) => !data.draft);
+  const zh = await getCollection('workZh');
+  return entries.map((entry) => ({
+    params: { id: entry.id },
+    props: { entry, zhEntry: zh.find((x) => x.id === entry.id) },
+  }));
 }
-interface Props{entry:CollectionEntry<'work'>;zhEntry?:CollectionEntry<'workZh'>}
-const {id}=Astro.params;
-const entry=(id ? await getEntry('work', id) : null) ?? Astro.props.entry;
-const zhEntry=(id ? await getEntry('workZh', id) : null) ?? Astro.props.zhEntry;
+
+interface Props {
+  entry: CollectionEntry<'work'>;
+  zhEntry?: CollectionEntry<'workZh'>;
+}
+
+const { id } = Astro.params;
+const entry = (id ? await getEntry('work', id) : null) ?? Astro.props.entry;
+const zhEntry = (id ? await getEntry('workZh', id) : null) ?? Astro.props.zhEntry;
 if (!entry) throw new Error(`Work entry not found: ${id}`);
-const {title,summary,role,tags,url,repo,cover}=entry.data;
-const english=await render(entry);
-const chinese=zhEntry?await render(zhEntry):null;
-const EnContent=english.Content;
-const ZhContent=chinese?.Content;
-const translation:Record<string,{summary:string,role:string}>={
- 'flipo-flip':{summary:'结合实验、几何建模与仿真研究非对称翻滚动力学。',role:'研究与仿真'},
- 'chinese-report-polishing':{summary:'专为理工科实验报告打造的中文写作去 AI 味 Agent Skill 与自动化审改工作流。',role:'Agent 工作流与技术写作'},
- 'cumcm-2026':{summary:'利用有限体积法研究多孔介质干燥的热质耦合传输。',role:'数学建模与数值计算'},
- 'course-labs':{summary:'本科核心课程实验合集，涵盖 CSAPP 与 xv6 操作系统等。',role:'课程实验与系统编程'}
+
+const { title, summary, role, tags, url, repo, cover, coverEn } = entry.data;
+const english = await render(entry);
+const chinese = zhEntry ? await render(zhEntry) : null;
+const EnContent = english.Content;
+const ZhContent = chinese?.Content;
+
+const order = ['flipo-flip', 'chinese-report-polishing', 'cumcm-2026', 'course-labs'];
+const allEntries = await getCollection('work', ({ data }) => !data.draft);
+const ordered = order
+  .map((item) => allEntries.find((e) => e.id === item))
+  .filter((x): x is (typeof allEntries)[number] => !!x);
+const currentIdx = ordered.findIndex((e) => e.id === entry.id);
+const nextEntry = currentIdx >= 0 ? ordered[(currentIdx + 1) % ordered.length] : null;
+
+const translation: Record<string, { summary: string; role: string }> = {
+  'flipo-flip': {
+    summary: '结合实验、几何建模与仿真研究非对称翻滚动力学。',
+    role: '研究与仿真',
+  },
+  'chinese-report-polishing': {
+    summary: '专为理工科实验报告打造的中文写作去 AI 味 Agent Skill 与自动化审改工作流。',
+    role: 'Agent 工作流与技术写作',
+  },
+  'cumcm-2026': {
+    summary: '利用有限体积法研究多孔介质干燥的热质耦合传输。',
+    role: '数学建模与数值计算',
+  },
+  'course-labs': {
+    summary: '本科核心课程实验合集，涵盖 CSAPP 与 xv6 操作系统等。',
+    role: '课程实验与系统编程',
+  },
 };
-const zh=translation[entry.id];
+
+const zh = translation[entry.id];
+const isDiagram = entry.id === 'cumcm-2026' || entry.id === 'chinese-report-polishing';
+const primaryHref = url || repo;
+const primaryLabel = url ? 'Visit project ↗' : 'View source ↗';
+const primaryZh = url ? '访问项目 ↗' : '查看源码 ↗';
 ---
-<BaseLayout title={title} description={summary}>
- <article class="mx-auto max-w-3xl px-6 pt-16 pb-24 sm:pt-24">
-  <a href="/work" class="text-ink-soft hover:text-signal font-mono text-xs"><span data-zh="← 返回项目列表">← All work</span></a>
-  <h1 class="font-display text-ink mt-6 max-w-2xl text-3xl font-medium sm:text-4xl">{title}</h1>
-  <p class="text-ink-soft mt-4" data-zh={zh?.summary||summary}>{summary}</p>
-  {cover && <img src={cover} alt={title+' project illustration'} class="mt-8 block h-auto w-full" loading="eager" />}
-  <dl class="border-line text-ink-soft mt-6 flex flex-wrap gap-x-8 gap-y-2 border-y py-4 font-mono text-xs">
-   <div><dt class="inline" data-zh="领域 — ">Focus — </dt><dd class="inline" data-zh={zh?.role||role}>{role}</dd></div>
-   <div><dt class="inline" data-zh="技术 — ">Stack — </dt><dd class="inline">{tags.join(', ')}</dd></div>
-  </dl>
-  <div class="prose prose-sm sm:prose-base mt-10 max-w-2xl" data-content-lang="en"><EnContent/></div>
-  {ZhContent && <div class="prose prose-sm sm:prose-base mt-10 max-w-2xl" data-content-lang="zh"><ZhContent/></div>}
-  <div class="mt-10 flex flex-wrap gap-3">
-   {url && <Button href={url}><span data-zh="访问项目 ↗">Visit ↗</span></Button>}
-   {repo && <Button href={repo} variant="ghost"><span data-zh="查看源码 ↗">View source ↗</span></Button>}
-  </div>
- </article>
+
+<BaseLayout title={title} description={summary} image={cover}>
+  <article class="mx-auto max-w-5xl px-6 pt-14 pb-24 sm:px-10 sm:pt-20 sm:pb-32">
+    <a
+      href="/work"
+      class="text-ink-muted hover:text-ink inline-flex items-center gap-1.5 text-[length:var(--text-sm)] font-medium transition-colors duration-150"
+      data-zh="← 返回项目列表"
+    >
+      ← All work
+    </a>
+
+    <h1 class="page-display font-display text-ink mt-8 max-w-4xl text-[clamp(2.375rem,4.6vw,3.75rem)] leading-[1.05] font-semibold tracking-[-0.025em]">
+      {title}
+    </h1>
+
+    <p
+      class="text-ink-muted mt-5 max-w-[62ch] text-[length:var(--text-body)]"
+      data-zh={zh?.summary || summary}
+    >
+      {summary}
+    </p>
+
+    <dl class="mt-8 grid grid-cols-1 gap-4 border-y border-[var(--border)] py-5 text-[length:var(--text-sm)] sm:grid-cols-2">
+      <div>
+        <dt class="text-ink-muted" data-zh="研究方向">Focus</dt>
+        <dd class="text-ink mt-1 font-medium" data-zh={zh?.role || role}>{role}</dd>
+      </div>
+      <div>
+        <dt class="text-ink-muted" data-zh="技术栈">Stack</dt>
+        <dd class="text-ink mt-1 font-medium">{tags.join(' · ')}</dd>
+      </div>
+    </dl>
+
+    {
+      cover && (
+        <figure
+          class:list={[
+            'mt-10 overflow-hidden border border-[var(--border)]',
+            isDiagram ? 'bg-white p-4 sm:p-8' : 'bg-surface-elevated',
+          ]}
+        >
+          {coverEn ? (
+            <>
+              <img
+                src={coverEn}
+                alt={`${title} project illustration`}
+                class="block h-auto max-h-[34rem] w-full object-contain"
+                data-content-lang="en"
+                loading="eager"
+              />
+              <img
+                src={cover}
+                alt={`${title} 架构图`}
+                class="block h-auto max-h-[34rem] w-full object-contain"
+                data-content-lang="zh"
+                loading="eager"
+              />
+            </>
+          ) : (
+            <img
+              src={cover}
+              alt={`${title} project illustration`}
+              class="block h-auto max-h-[34rem] w-full object-contain"
+              loading="eager"
+            />
+          )}
+        </figure>
+      )
+    }
+
+    <div class="prose mt-12" data-content-lang="en">
+      <EnContent />
+    </div>
+    {
+      ZhContent && (
+        <div class="prose mt-12" data-content-lang="zh">
+          <ZhContent />
+        </div>
+      )
+    }
+
+    <div class="mt-12 flex flex-wrap items-center gap-6">
+      {
+        primaryHref && (
+          <Button href={primaryHref} variant="primary" target="_blank" rel="noopener noreferrer">
+            <span data-zh={primaryZh}>{primaryLabel}</span>
+          </Button>
+        )
+      }
+      {
+        url && repo && (
+          <a
+            href={repo}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="text-ink-muted hover:text-ink text-[length:var(--text-body)] font-medium underline underline-offset-4 transition-colors duration-150"
+            data-zh="查看源码 ↗"
+          >
+            View source ↗
+          </a>
+        )
+      }
+    </div>
+
+    {
+      nextEntry && nextEntry.id !== entry.id && (
+        <div class="mt-20 flex flex-wrap items-baseline justify-between gap-4 border-t border-[var(--border)] pt-8">
+          <span class="text-ink-muted text-[length:var(--text-sm)]" data-zh="下一个项目">
+            Next project
+          </span>
+          <a
+            href={`/work/${nextEntry.id}`}
+            class="font-display text-ink hover:text-ink-muted text-[length:var(--text-heading)] font-semibold tracking-[-0.02em] transition-colors duration-150"
+          >
+            {nextEntry.data.title} →
+          </a>
+        </div>
+      )
+    }
+  </article>
 </BaseLayout>

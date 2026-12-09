@@ -1,4 +1,26 @@
----
+﻿---
 import BaseLayout from '@/layouts/BaseLayout.astro';
+import Button from '@/components/Button.astro';
 ---
-<BaseLayout title="Page not found"><section class="mx-auto max-w-3xl px-6 py-32"><p class="text-ink-soft font-mono text-xs">404</p><h1 class="font-display text-ink mt-4 text-3xl" data-zh="页面不存在。">This page doesn't exist.</h1><a href="/" class="text-signal mt-5 inline-block">← Home</a></section></BaseLayout>
+
+<BaseLayout title="Page not found">
+  <section class="mx-auto max-w-5xl px-6 py-28 sm:px-10 sm:py-36">
+    <h1
+      class="page-display font-display text-ink text-[clamp(2.375rem,4.6vw,3.75rem)] leading-[1.05] font-semibold tracking-[-0.025em]"
+      data-zh="页面不存在"
+    >
+      This page doesn't exist
+    </h1>
+    <p
+      class="text-ink-muted mt-4 max-w-[48ch] text-[length:var(--text-body)]"
+      data-zh="你访问的链接可能已移动或失效。"
+    >
+      The requested route could not be found. Return to the homepage to browse projects and tools.
+    </p>
+    <div class="mt-8">
+      <Button href="/" variant="primary">
+        <span data-zh="返回首页 →">Back to home →</span>
+      </Button>
+    </div>
+  </section>
+</BaseLayout>

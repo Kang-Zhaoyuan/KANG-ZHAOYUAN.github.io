@@ -1,14 +1,39 @@
 ---
-import {SITE} from '@/site.config';
-const year=new Date().getFullYear();
+import { SITE } from '@/site.config';
+
+const year = new Date().getFullYear();
 ---
-<footer class="border-line border-t">
- <div class="text-ink-soft mx-auto flex max-w-3xl flex-col gap-4 px-6 py-8 font-mono text-xs sm:flex-row sm:justify-between">
-  <p>© {year} {SITE.name}. <span data-zh="模板作者：">Template by </span><a href="https://github.com/BracoZS/astro-starter-portfolio" class="hover:text-signal">BracoZS</a></p>
-  <nav class="flex gap-4">
-   <a href="https://github.com/Kang-Zhaoyuan" class="hover:text-signal">GitHub</a>
-   <a href="/tools" class="hover:text-signal" data-zh="工具">Tools</a>
-   <a href="#top" class="hover:text-signal" data-zh="顶部 ↑">Top ↑</a>
-  </nav>
- </div>
+
+<footer class="border-t border-[var(--border)]">
+  <div
+    class="text-ink-muted mx-auto flex max-w-7xl flex-col gap-4 px-6 py-10 text-[length:var(--text-sm)] sm:flex-row sm:items-center sm:justify-between sm:px-10"
+  >
+    <p>© {year} {SITE.name}</p>
+    <nav class="flex flex-wrap items-center gap-6" aria-label="Footer">
+      <a
+        href={SITE.github}
+        target="_blank"
+        rel="noopener noreferrer"
+        class="hover:text-ink transition-colors duration-150"
+      >
+        GitHub
+      </a>
+      <a href="/work" class="hover:text-ink transition-colors duration-150" data-zh="项目">
+        Work
+      </a>
+      <a href="/tools" class="hover:text-ink transition-colors duration-150" data-zh="工具">
+        Tools
+      </a>
+      <a href="/about" class="hover:text-ink transition-colors duration-150" data-zh="关于">
+        About
+      </a>
+      <a
+        href="#top"
+        class="hover:text-ink transition-colors duration-150"
+        data-zh="返回顶部 ↑"
+      >
+        Back to top ↑
+      </a>
+    </nav>
+  </div>
 </footer>

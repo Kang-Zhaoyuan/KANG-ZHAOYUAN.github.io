@@ -1,10 +1,224 @@
----
-import {getCollection} from 'astro:content';
+﻿---
+import { getCollection } from 'astro:content';
 import BaseLayout from '@/layouts/BaseLayout.astro';
-import WorkRow from '@/components/WorkRow.astro';
-import SectionHeading from '@/components/SectionHeading.astro';
-const all=await getCollection('work',({data})=>!data.draft);
-const order=['flipo-flip','chinese-report-polishing','cumcm-2026','course-labs'];
-const entries=order.map(id=>all.find(e=>e.id===id)).filter((x):x is typeof all[number]=>!!x);
+
+const all = await getCollection('work', ({ data }) => !data.draft);
+const order = ['flipo-flip', 'chinese-report-polishing', 'cumcm-2026', 'course-labs'];
+const entries = order
+  .map((id) => all.find((e) => e.id === id))
+  .filter((x): x is (typeof all)[number] => !!x);
+
+const zhText: Record<string, { role: string; summary: string }> = {
+  'flipo-flip': {
+    role: '研究与仿真',
+    summary: '结合实验与仿真研究非对称翻滚动力学。',
+  },
+  'chinese-report-polishing': {
+    role: 'Agent 工作流与技术写作',
+    summary: '面向理工科实验报告的中文写作去 AI 味 Skill。',
+  },
+  'cumcm-2026': {
+    role: '数学建模与数值计算',
+    summary: '多孔介质干燥的热质耦合建模与有限体积数值求解。',
+  },
+  'course-labs': {
+    role: '课程实验与系统编程',
+    summary: '涵盖 CSAPP 与 xv6-riscv 操作系统的本科课程实验。',
+  },
+};
+
+const diagramIds = new Set(['chinese-report-polishing', 'cumcm-2026']);
 ---
-<BaseLayout title="Work"><section class="mx-auto max-w-3xl px-6 pt-16 pb-24 sm:pt-24"><SectionHeading eyebrow="Engineering & research" count={entries.length}/>{entries.map(entry=><WorkRow entry={entry}/>)}</section></BaseLayout>
+
+<BaseLayout title="Work">
+  <section class="mx-auto max-w-7xl px-6 pt-16 pb-24 sm:px-10 sm:pt-24 sm:pb-32">
+    <div class="border-b border-[var(--border)] pb-10">
+      <h1
+        class="page-display font-display text-ink max-w-3xl text-[clamp(2.375rem,4.6vw,3.75rem)] leading-[1.05] font-semibold tracking-[-0.025em]"
+        data-zh="工程与研究"
+      >
+        Engineering and research
+      </h1>
+      <p
+        class="text-ink-muted mt-4 max-w-[58ch] text-[length:var(--text-body)]"
+        data-zh="涵盖计算力学、数值建模、多 Agent 写作工作流与操作系统实验。"
+      >
+        Selected projects across physical simulation, finite-volume modeling, agentic writing
+        workflows, and computer systems laboratories.
+      </p>
+    </div>
+
+    <div class="divide-y divide-[var(--border)]">
+      {
+        entries.map((entry, index) => {
+          const isDiagram = diagramIds.has(entry.id);
+          const zh = zhText[entry.id];
+          return entry.data.cover ? (
+            <article
+              class="grid grid-cols-1 gap-8 py-14 lg:grid-cols-12 lg:items-center lg:gap-12 lg:py-20"
+              data-reveal
+            >
+              <a
+                href={`/work/${entry.id}`}
+                class:list={[
+                  'group block overflow-hidden border border-[var(--border)] lg:col-span-7',
+                  index % 2 === 1 ? 'lg:order-2' : '',
+                  isDiagram ? 'bg-white p-4 sm:p-6' : 'bg-surface-elevated',
+                ]}
+              >
+                {entry.data.coverEn ? (
+                  <>
+                    <img
+                      src={entry.data.coverEn}
+                      alt={`${entry.data.title} visual`}
+                      loading={index === 0 ? 'eager' : 'lazy'}
+                      data-content-lang="en"
+                      class:list={[
+                        'aspect-[16/10] w-full transition-transform duration-500 ease-out group-hover:scale-[1.02]',
+                        isDiagram ? 'object-contain' : 'object-cover',
+                      ]}
+                    />
+                    <img
+                      src={entry.data.cover}
+                      alt={`${entry.data.title} 架构图`}
+                      loading={index === 0 ? 'eager' : 'lazy'}
+                      data-content-lang="zh"
+                      class:list={[
+                        'aspect-[16/10] w-full transition-transform duration-500 ease-out group-hover:scale-[1.02]',
+                        isDiagram ? 'object-contain' : 'object-cover',
+                      ]}
+                    />
+                  </>
+                ) : (
+                  <img
+                    src={entry.data.cover}
+                    alt={`${entry.data.title} visual`}
+                    loading={index === 0 ? 'eager' : 'lazy'}
+                    class:list={[
+                      'aspect-[16/10] w-full transition-transform duration-500 ease-out group-hover:scale-[1.02]',
+                      isDiagram ? 'object-contain' : 'object-cover',
+                    ]}
+                  />
+                )}
+              </a>
+
+              <div
+                class:list={[
+                  'flex flex-col justify-center lg:col-span-5',
+                  index % 2 === 1 ? 'lg:order-1' : '',
+                ]}
+              >
+                <p
+                  class="text-ink-muted text-[length:var(--text-sm)]"
+                  data-zh={zh?.role || entry.data.role}
+                >
+                  {entry.data.role}
+                </p>
+                <h2 class="font-display text-ink mt-2 text-[length:var(--text-heading)] leading-[1.15] font-semibold tracking-[-0.02em]">
+                  <a
+                    href={`/work/${entry.id}`}
+                    class="hover:text-ink-muted transition-colors duration-150"
+                  >
+                    {entry.data.title}
+                  </a>
+                </h2>
+                <p
+                  class="text-ink-muted mt-4 max-w-[46ch] text-[length:var(--text-body)]"
+                  data-zh={zh?.summary || entry.data.summary}
+                >
+                  {entry.data.summary}
+                </p>
+                <p class="text-ink-muted mt-5 text-[length:var(--text-sm)]">
+                  {entry.data.tags.join(' · ')}
+                </p>
+                <div class="mt-6">
+                  <a
+                    href={`/work/${entry.id}`}
+                    class="text-ink hover:text-ink-muted inline-flex items-center gap-1.5 text-[length:var(--text-body)] font-medium underline underline-offset-4 transition-colors duration-150"
+                    data-zh="阅读项目详情 →"
+                  >
+                    Read case study →
+                  </a>
+                </div>
+              </div>
+            </article>
+          ) : (
+            <article
+              class="grid grid-cols-1 gap-8 py-14 lg:grid-cols-12 lg:items-start lg:gap-12 lg:py-20"
+              data-reveal
+            >
+              <div class="flex flex-col justify-center lg:col-span-7">
+                <p
+                  class="text-ink-muted text-[length:var(--text-sm)]"
+                  data-zh={zh?.role || entry.data.role}
+                >
+                  {entry.data.role}
+                </p>
+                <h2 class="font-display text-ink mt-2 text-[length:var(--text-heading)] leading-[1.15] font-semibold tracking-[-0.02em]">
+                  <a
+                    href={`/work/${entry.id}`}
+                    class="hover:text-ink-muted transition-colors duration-150"
+                  >
+                    {entry.data.title}
+                  </a>
+                </h2>
+                <p
+                  class="text-ink-muted mt-4 max-w-[54ch] text-[length:var(--text-body)]"
+                  data-zh={zh?.summary || entry.data.summary}
+                >
+                  {entry.data.summary}
+                </p>
+                <div class="mt-6 flex flex-wrap items-center gap-6">
+                  <a
+                    href={`/work/${entry.id}`}
+                    class="text-ink hover:text-ink-muted inline-flex items-center gap-1.5 text-[length:var(--text-body)] font-medium underline underline-offset-4 transition-colors duration-150"
+                    data-zh="阅读项目详情 →"
+                  >
+                    Read case study →
+                  </a>
+                  <a
+                    href="/notes/xv6-lab1/"
+                    class="text-ink-muted hover:text-ink text-[length:var(--text-sm)] font-medium underline underline-offset-4 transition-colors duration-150"
+                    data-zh="xv6 Lab 1 笔记"
+                  >
+                    xv6 Lab 1 notes
+                  </a>
+                </div>
+              </div>
+
+              <div class="border-t border-[var(--border)] pt-6 lg:col-span-5 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-10">
+                <dl class="space-y-4 text-[length:var(--text-body)]">
+                  <div>
+                    <dt class="font-display text-ink font-semibold" data-zh="CSAPP 实验">
+                      CSAPP Labs
+                    </dt>
+                    <dd
+                      class="text-ink-muted mt-1 text-[length:var(--text-sm)]"
+                      data-zh="位运算、汇编逆向、缓冲区溢出、Cache 模拟与动态内存分配器。"
+                    >
+                      Data representation, assembly reverse engineering, cache simulation, shell, and malloc.
+                    </dd>
+                  </div>
+                  <div>
+                    <dt class="font-display text-ink font-semibold" data-zh="xv6 操作系统实验">
+                      xv6 OS Labs
+                    </dt>
+                    <dd
+                      class="text-ink-muted mt-1 text-[length:var(--text-sm)]"
+                      data-zh="Unix 工具、系统调用、页表、Trap 陷阱、写时复制与日志文件系统。"
+                    >
+                      Unix utilities, syscalls, page tables, traps, copy-on-write, locks, and crash-safe logging.
+                    </dd>
+                  </div>
+                </dl>
+                <p class="text-ink-muted mt-5 text-[length:var(--text-sm)]">
+                  {entry.data.tags.join(' · ')}
+                </p>
+              </div>
+            </article>
+          );
+        })
+      }
+    </div>
+  </section>
+</BaseLayout>

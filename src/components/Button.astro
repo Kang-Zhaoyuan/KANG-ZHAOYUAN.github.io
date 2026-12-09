@@ -1,23 +1,53 @@
 ---
 interface Props {
   href?: string;
-  variant?: 'solid' | 'ghost';
+  variant?: 'primary' | 'on-dark';
   class?: string;
+  target?: string;
+  rel?: string;
+  download?: string | boolean;
 }
 
-const { href, variant = 'solid', class: className } = Astro.props;
+const {
+  href,
+  variant = 'primary',
+  class: className,
+  target,
+  rel,
+  download,
+} = Astro.props;
 
 const base =
-  'inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-medium transition-colors';
+  'btn-action inline-flex items-center justify-center gap-2.5 rounded-full px-6 py-3 text-[length:var(--text-body)] font-medium leading-none';
+
 const variants = {
-  solid: 'bg-ink text-paper hover:bg-signal',
-  ghost: 'border border-line text-ink hover:border-signal hover:text-signal',
+  primary: 'bg-accent text-accent-ink hover:bg-accent-hover',
+  'on-dark': 'bg-[#fafafa] text-[#0a0a0a] hover:bg-[#e5e5e5]',
 };
 
 const classes = [base, variants[variant], className].filter(Boolean).join(' ');
 const Tag = href ? 'a' : 'button';
 ---
 
-<Tag class={classes} href={href}>
+<Tag
+  class={classes}
+  href={href}
+  target={target}
+  rel={rel}
+  download={download}
+>
   <slot />
 </Tag>
+
+<style>
+  .btn-action {
+    transition:
+      background-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+      color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+      transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .btn-action:active {
+    transform: translateY(1px);
+  }
+</style>

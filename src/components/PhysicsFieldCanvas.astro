@@ -1,0 +1,198 @@
+<div class="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+  <canvas data-physics-canvas class="relative block h-full w-full"></canvas>
+  <div class="hero-clearing absolute inset-0"></div>
+</div>
+
+<style>
+  .hero-clearing {
+    background: linear-gradient(
+      90deg,
+      rgba(250, 250, 250, 0.88) 0%,
+      rgba(250, 250, 250, 0.44) 46%,
+      transparent 100%
+    );
+  }
+
+  :global(.dark) .hero-clearing {
+    background: linear-gradient(
+      90deg,
+      rgba(10, 10, 10, 0.84) 0%,
+      rgba(10, 10, 10, 0.36) 46%,
+      transparent 100%
+    );
+  }
+</style>
+
+<script>
+  let canvasCleanup: (() => void) | null = null;
+
+  function initPhysicsCanvas() {
+    if (canvasCleanup) {
+      canvasCleanup();
+      canvasCleanup = null;
+    }
+
+    const canvas = document.querySelector<HTMLCanvasElement>('[data-physics-canvas]');
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let width = 0;
+    let height = 0;
+    let dpr = 1;
+    let rafId = 0;
+    let startTime = performance.now();
+    let pointerX = 0.72;
+    let pointerY = 0.48;
+    let targetX = 0.72;
+    let targetY = 0.48;
+
+    function resize() {
+      if (!canvas || !ctx) return;
+      const rect = canvas.getBoundingClientRect();
+      width = Math.max(rect.width, 320);
+      height = Math.max(rect.height, 420);
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function drawWaveRidges(t: number) {
+      if (!ctx) return;
+      const isDark = document.documentElement.classList.contains('dark');
+      const rgb = isDark ? '255, 255, 255' : '10, 10, 10';
+      const fillBg = isDark ? '#0a0a0a' : '#fafafa';
+
+      const rows = 28;
+      const cols = 120;
+      const startY = height * 0.24;
+      const endY = height * 0.96;
+      const ridgeCenterX = width < 768 ? 0.58 : 0.7;
+
+      for (let r = 0; r < rows; r++) {
+        const v = r / (rows - 1);
+        // Slight perspective spacing: denser at the horizon, more open in foreground
+        const baseY = startY + Math.pow(v, 1.15) * (endY - startY);
+        const depthAlpha = 0.08 + Math.pow(v, 0.9) * (isDark ? 0.34 : 0.24);
+
+        ctx.beginPath();
+        for (let c = 0; c <= cols; c++) {
+          const u = c / cols;
+          const x = u * width;
+
+          // Gaussian ridge envelope centered on the right-center stage
+          const dx = (u - ridgeCenterX) / (width < 768 ? 0.42 : 0.32);
+          const dy = (v - 0.52) / 0.48;
+          const envelope = Math.exp(-(dx * dx * 0.85 + dy * dy * 0.7));
+
+          // Smooth multi-harmonic travelling wave
+          const wave =
+            Math.sin(u * 10.5 - t * 0.65 + v * 5.2) * 26 +
+            Math.cos(u * 17.0 + t * 0.42 - v * 7.5) * 13 +
+            Math.sin(u * 5.5 + t * 0.3 + v * 2.4) * 18;
+
+          // Subtle pointer-induced standing-wave lift
+          const pdx = (u - pointerX) / 0.16;
+          const pdy = (v - pointerY) / 0.22;
+          const pointerLift = Math.exp(-(pdx * pdx + pdy * pdy)) * 22;
+
+          const elevation = (envelope * (wave + 24) + pointerLift) * (0.45 + 0.55 * v);
+          const y = baseY - elevation;
+
+          if (c === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+
+        // Occlusion fill beneath each ridge for crisp sculptural depth
+        ctx.lineTo(width, height + 40);
+        ctx.lineTo(0, height + 40);
+        ctx.closePath();
+        ctx.fillStyle = fillBg;
+        ctx.fill();
+
+        // Stroke only the ridge crest
+        ctx.beginPath();
+        for (let c = 0; c <= cols; c++) {
+          const u = c / cols;
+          const x = u * width;
+          const dx = (u - ridgeCenterX) / (width < 768 ? 0.42 : 0.32);
+          const dy = (v - 0.52) / 0.48;
+          const envelope = Math.exp(-(dx * dx * 0.85 + dy * dy * 0.7));
+          const wave =
+            Math.sin(u * 10.5 - t * 0.65 + v * 5.2) * 26 +
+            Math.cos(u * 17.0 + t * 0.42 - v * 7.5) * 13 +
+            Math.sin(u * 5.5 + t * 0.3 + v * 2.4) * 18;
+          const pdx = (u - pointerX) / 0.16;
+          const pdy = (v - pointerY) / 0.22;
+          const pointerLift = Math.exp(-(pdx * pdx + pdy * pdy)) * 22;
+          const elevation = (envelope * (wave + 24) + pointerLift) * (0.45 + 0.55 * v);
+          const y = baseY - elevation;
+          if (c === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.strokeStyle = `rgba(${rgb}, ${depthAlpha.toFixed(3)})`;
+        ctx.lineWidth = r % 5 === 0 ? 1.35 : 1;
+        ctx.stroke();
+      }
+    }
+
+    function renderFrame(now: number) {
+      if (!ctx || !canvas) return;
+      const t = (now - startTime) * 0.001;
+      pointerX += (targetX - pointerX) * 0.06;
+      pointerY += (targetY - pointerY) * 0.06;
+
+      ctx.clearRect(0, 0, width, height);
+      drawWaveRidges(t);
+
+      if (!reducedMotion) {
+        rafId = requestAnimationFrame(renderFrame);
+      }
+    }
+
+    function onPointerMove(e: PointerEvent) {
+      if (!canvas) return;
+      const rect = canvas.getBoundingClientRect();
+      targetX = Math.max(0.1, Math.min(0.95, (e.clientX - rect.left) / rect.width));
+      targetY = Math.max(0.1, Math.min(0.9, (e.clientY - rect.top) / rect.height));
+    }
+
+    const themeObserver = new MutationObserver(() => {
+      if (reducedMotion) {
+        renderFrame(startTime + 2400);
+      }
+    });
+
+    resize();
+    window.addEventListener('resize', resize);
+    window.addEventListener('pointermove', onPointerMove, { passive: true });
+    themeObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['class'],
+    });
+
+    if (reducedMotion) {
+      renderFrame(startTime + 2400);
+    } else {
+      rafId = requestAnimationFrame(renderFrame);
+    }
+
+    canvasCleanup = () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      window.removeEventListener('resize', resize);
+      window.removeEventListener('pointermove', onPointerMove);
+      themeObserver.disconnect();
+    };
+  }
+
+  document.addEventListener('astro:before-swap', () => {
+    if (canvasCleanup) {
+      canvasCleanup();
+      canvasCleanup = null;
+    }
+  });
+
+  document.addEventListener('astro:page-load', initPhysicsCanvas);
+</script>
