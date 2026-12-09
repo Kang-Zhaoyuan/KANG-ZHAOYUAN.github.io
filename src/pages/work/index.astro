@@ -66,10 +66,10 @@ const diagramIds = new Set(['chinese-report-polishing', 'cumcm-2026']);
                   isDiagram ? 'bg-white p-4 sm:p-6' : 'bg-surface-elevated',
                 ]}
               >
-                {entry.data.coverEn ? (
+                {entry.data.coverZh ? (
                   <>
                     <img
-                      src={entry.data.coverEn}
+                      src={entry.data.cover}
                       alt={`${entry.data.title} visual`}
                       loading={index === 0 ? 'eager' : 'lazy'}
                       data-content-lang="en"
@@ -79,7 +79,7 @@ const diagramIds = new Set(['chinese-report-polishing', 'cumcm-2026']);
                       ]}
                     />
                     <img
-                      src={entry.data.cover}
+                      src={entry.data.coverZh}
                       alt={`${entry.data.title} 架构图`}
                       loading={index === 0 ? 'eager' : 'lazy'}
                       data-content-lang="zh"

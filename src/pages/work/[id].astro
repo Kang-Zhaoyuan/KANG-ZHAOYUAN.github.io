@@ -22,7 +22,7 @@ const entry = (id ? await getEntry('work', id) : null) ?? Astro.props.entry;
 const zhEntry = (id ? await getEntry('workZh', id) : null) ?? Astro.props.zhEntry;
 if (!entry) throw new Error(`Work entry not found: ${id}`);
 
-const { title, summary, role, tags, url, repo, cover, coverEn } = entry.data;
+const { title, summary, role, tags, url, repo, cover, coverZh } = entry.data;
 const english = await render(entry);
 const chinese = zhEntry ? await render(zhEntry) : null;
 const EnContent = english.Content;
@@ -102,17 +102,17 @@ const primaryZh = url ? '访问项目 ↗' : '查看源码 ↗';
             isDiagram ? 'bg-white p-4 sm:p-8' : 'bg-surface-elevated',
           ]}
         >
-          {coverEn ? (
+          {coverZh ? (
             <>
               <img
-                src={coverEn}
+                src={cover}
                 alt={`${title} project illustration`}
                 class="block h-auto max-h-[34rem] w-full object-contain"
                 data-content-lang="en"
                 loading="eager"
               />
               <img
-                src={cover}
+                src={coverZh}
                 alt={`${title} 架构图`}
                 class="block h-auto max-h-[34rem] w-full object-contain"
                 data-content-lang="zh"

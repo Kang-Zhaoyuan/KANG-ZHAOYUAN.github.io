@@ -1,19 +1,19 @@
 ---
 title: Chinese Report Polishing
-summary: De-AI Chinese academic writing skill and multi-agent review workflow tailored for STEM lab reports.
+summary: A six-stage agent workflow for drafting and reviewing Chinese STEM lab reports.
 role: Agent workflows and technical writing
-tags: [Python, Agent Skill, NLP, Technical Writing]
-cover: /media/report-polishing-architecture.png?v=6
-coverEn: /media/report-polishing-architecture-en.png?v=6
+tags: [Python, Agent Skill, Technical Writing]
+cover: /media/report-polishing-architecture.en.png
+coverZh: /media/report-polishing-architecture.zh.png
 repo: https://github.com/Kang-Zhaoyuan/Chinese-Report-Polishing
 ---
 ## Overview
-An agent skill and workflow designed specifically for Chinese STEM undergraduate lab reports, aiming to eliminate generic "AI-flavored" filler words and restore concise, rigorous, and fact-oriented technical writing.
 
-## Architecture & Mechanisms
-- **Three-tier role isolation**: An Orchestrator executes static scan scripts and coordinates workflow; a persistent Writer maintains context across iterations; and disposable Specialist Reviewers perform targeted audits.
-- **Six staged review pipelines**: Progresses through overall structure, redundancy, paragraph logic, syntax & wording, paragraph structure, and text & figure duplication based on a structured error taxonomy.
-- **Document parsing and optional Word typesetting**: Automated prose scanning (`check_prose.py`), Word layout engine (`word_layout_engine.py`), and layout verification (`check_layout.py`).
-- **Human-in-the-loop arbitration**: Flags persistent disagreements for human review to ensure factual integrity.
+An agent skill for drafting and reviewing Chinese science and engineering lab reports. It checks the source instructions, code, and run data, then reviews the report through six stages: overall structure, redundancy, paragraph logic, syntax and wording, paragraph structure, and text–figure consistency. Word formatting is optional.
 
-The diagram above illustrates the multi-agent role isolation and six-stage review architecture.
+## Workflow
+
+- **Three-tier roles**: an orchestrator verifies materials and coordinates each stage; a persistent writer-refiner maintains the draft and review records; a specialist reviewer independently audits each review round.
+- **Six sequential review stages**: the workflow moves from macro-level requirements to redundancy, logic, wording, paragraph organization, and figure–text consistency.
+- **Document tooling**: Python scripts parse Word documents, extract text, run stage-specific scans, and export visual assets for figure review. Optional tools apply and check Word layout rules.
+- **Human arbitration**: unresolved disagreements on the same issue are frozen for human judgment after two review rounds.

@@ -185,17 +185,17 @@ const tools = [
               href={`/work/${polishing.id}`}
               class="group flex h-64 items-center justify-center overflow-hidden border border-[var(--border)] bg-white p-4 sm:h-72 sm:p-6 lg:h-80"
             >
-              {polishing.data.coverEn ? (
+              {polishing.data.coverZh ? (
                 <>
                   <img
-                    src={polishing.data.coverEn}
+                    src={polishing.data.cover}
                     alt="Multi-agent role isolation and six-stage review architecture"
                     class="h-full w-full object-contain transition-transform duration-500 ease-out group-hover:scale-[1.02]"
                     data-content-lang="en"
                     loading="lazy"
                   />
                   <img
-                    src={polishing.data.cover}
+                    src={polishing.data.coverZh}
                     alt="多 Agent 角色隔离与六阶段递进审改流程架构图"
                     class="h-full w-full object-contain transition-transform duration-500 ease-out group-hover:scale-[1.02]"
                     data-content-lang="zh"
