@@ -50,7 +50,17 @@
     start: number;
     duration: number;
     maxRadius: number;
+    ringAlpha: number;
   }
+
+  type HeroLatticeWindow = Window & {
+    __triggerHeroLatticeWave?: (
+      clientX: number,
+      clientY: number,
+      duration: number,
+      maxRadius: number,
+    ) => boolean;
+  };
 
   let canvasCleanup: (() => void) | null = null;
 
@@ -350,6 +360,22 @@
         }
         ctx.stroke();
       }
+
+      // Expanding shockwave rings synchronized with the lattice
+      for (let r = 0; r < ripples.length; r++) {
+        const rip = ripples[r];
+        const age = Math.max(0, (now - rip.start) * 0.001);
+        const progress = Math.min(1, age / rip.duration);
+        const ripRadius = progress * rip.maxRadius;
+        if (ripRadius > 0.5) {
+          const fade = Math.pow(1 - progress, 1.35);
+          ctx.beginPath();
+          ctx.arc(rip.x, rip.y, ripRadius, 0, Math.PI * 2);
+          ctx.strokeStyle = `rgba(${rgb}, ${(rip.ringAlpha * fade).toFixed(3)})`;
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+        }
+      }
     }
 
     function loop(now: number) {
@@ -406,15 +432,42 @@
       lastPointerY = -9999;
     }
 
+    function triggerHeroLatticeWave(
+      clientX: number,
+      clientY: number,
+      duration: number,
+      maxRadius: number,
+    ): boolean {
+      if (!canvas || reducedMotion || !isVisible) return false;
+      const rect = canvas.getBoundingClientRect();
+      if (rect.bottom <= Math.min(window.innerHeight * 0.55, 240)) {
+        return false;
+      }
+
+      if (ripples.length >= MAX_RIPPLES) {
+        ripples.shift();
+      }
+      ripples.push({
+        x: clientX - rect.left,
+        y: clientY - rect.top,
+        start: performance.now(),
+        duration,
+        maxRadius,
+        ringAlpha: 0.28,
+      });
+      ensureRunning();
+      return true;
+    }
+
     function onPointerDown(e: PointerEvent) {
       if (!canvas || reducedMotion) return;
       const rect = canvas.getBoundingClientRect();
       if (e.clientY < rect.top || e.clientY > rect.bottom) return;
 
       const target = e.target instanceof Element ? e.target : null;
-      const isLogoClick = Boolean(
-        target?.closest('[data-logo-trigger], [data-wordmark-link]'),
-      );
+      if (target?.closest('a, button, [data-logo-trigger], [data-wordmark-link]')) {
+        return;
+      }
 
       if (ripples.length >= MAX_RIPPLES) {
         ripples.shift();
@@ -423,10 +476,9 @@
         x: e.clientX - rect.left,
         y: e.clientY - rect.top,
         start: performance.now(),
-        duration: isLogoClick ? 1.15 : 0.9,
-        maxRadius: isLogoClick
-          ? Math.hypot(width, height) * 0.58
-          : Math.min(460, Math.hypot(width, height) * 0.42),
+        duration: 0.9,
+        maxRadius: Math.min(460, Math.hypot(width, height) * 0.42),
+        ringAlpha: 0.22,
       });
     }
 
@@ -479,6 +531,8 @@
       attributeFilter: ['class'],
     });
 
+    (window as HeroLatticeWindow).__triggerHeroLatticeWave = triggerHeroLatticeWave;
+
     if (reducedMotion) {
       stepAndDraw(performance.now());
     } else {
@@ -486,6 +540,7 @@
     }
 
     canvasCleanup = () => {
+      delete (window as HeroLatticeWindow).__triggerHeroLatticeWave;
       stopRunning();
       intersectionObserver.disconnect();
       themeObserver.disconnect();

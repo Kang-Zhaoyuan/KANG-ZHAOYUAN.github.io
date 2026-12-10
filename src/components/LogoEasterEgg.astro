@@ -354,16 +354,25 @@
 
       if (now - lastRippleAt >= RIPPLE_COOLDOWN_MS) {
         lastRippleAt = now;
-        if (ripples.length >= MAX_RIPPLES) {
-          ripples.shift();
+        const duration = reduced ? 0.5 : 1.15;
+        const maxRadius = reduced ? 150 : Math.hypot(width, height) * 0.58;
+        const handledByHero =
+          !reduced &&
+          typeof window.__triggerHeroLatticeWave === 'function' &&
+          window.__triggerHeroLatticeWave(x, y, duration, maxRadius);
+
+        if (!handledByHero) {
+          if (ripples.length >= MAX_RIPPLES) {
+            ripples.shift();
+          }
+          ripples.push({
+            x: x,
+            y: y,
+            start: now,
+            duration: duration,
+            maxRadius: maxRadius,
+          });
         }
-        ripples.push({
-          x: x,
-          y: y,
-          start: now,
-          duration: reduced ? 0.5 : 1.15,
-          maxRadius: reduced ? 150 : Math.hypot(width, height) * 0.58,
-        });
       }
 
       if (!reduced) {
