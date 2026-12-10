@@ -17,8 +17,6 @@
     let rafId = 0;
     let lastTime = 0;
     let lastRippleAt = 0;
-    let framesRendered = 0;
-    let totalTriggered = 0;
     let ripples = [];
     let sprites = [];
     let trailDots = [];
@@ -173,7 +171,6 @@
         const now = performance.now();
         const dt = lastTime ? Math.max(0, Math.min((now - lastTime) / 1000, 0.05)) : 0.016;
         lastTime = now;
-        framesRendered += 1;
 
         const isDark = document.documentElement.classList.contains('dark');
         const rgb = isDark ? '255, 255, 255' : '10, 10, 10';
@@ -354,7 +351,6 @@
       const x = typeof originX === 'number' ? originX : 64;
       const y = typeof originY === 'number' ? originY : 36;
       const now = performance.now();
-      totalTriggered += 1;
 
       if (now - lastRippleAt >= RIPPLE_COOLDOWN_MS) {
         lastRippleAt = now;
@@ -423,17 +419,6 @@
         lastTime = now;
         rafId = requestAnimationFrame(tick);
       }
-    };
-
-    window.__logoEasterEggStats = function () {
-      return {
-        active: rafId !== 0,
-        sprites: sprites.length,
-        ripples: ripples.length,
-        trails: trailDots.length,
-        framesRendered: framesRendered,
-        totalTriggered: totalTriggered,
-      };
     };
 
     window.addEventListener('resize', syncCanvas);

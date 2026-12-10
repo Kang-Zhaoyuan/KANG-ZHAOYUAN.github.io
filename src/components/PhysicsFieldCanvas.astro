@@ -5,25 +5,53 @@
 
 <style>
   .hero-clearing {
-    background: linear-gradient(
-      90deg,
-      rgba(250, 250, 250, 0.88) 0%,
-      rgba(250, 250, 250, 0.44) 46%,
-      transparent 100%
-    );
+    background:
+      linear-gradient(
+        to bottom,
+        transparent 0%,
+        transparent 62%,
+        rgba(250, 250, 250, 0.28) 76%,
+        rgba(250, 250, 250, 0.72) 89%,
+        rgba(250, 250, 250, 0.96) 96%,
+        #fafafa 100%
+      ),
+      radial-gradient(
+        ellipse 72% 64% at 18% 82%,
+        rgba(250, 250, 250, 0.86) 0%,
+        rgba(250, 250, 250, 0.42) 52%,
+        transparent 100%
+      );
   }
 
   :global(.dark) .hero-clearing {
-    background: linear-gradient(
-      90deg,
-      rgba(10, 10, 10, 0.84) 0%,
-      rgba(10, 10, 10, 0.36) 46%,
-      transparent 100%
-    );
+    background:
+      linear-gradient(
+        to bottom,
+        transparent 0%,
+        transparent 62%,
+        rgba(10, 10, 10, 0.28) 76%,
+        rgba(10, 10, 10, 0.72) 89%,
+        rgba(10, 10, 10, 0.96) 96%,
+        #0a0a0a 100%
+      ),
+      radial-gradient(
+        ellipse 72% 64% at 18% 82%,
+        rgba(10, 10, 10, 0.82) 0%,
+        rgba(10, 10, 10, 0.36) 52%,
+        transparent 100%
+      );
   }
 </style>
 
 <script>
+  interface Ripple {
+    x: number;
+    y: number;
+    start: number;
+    duration: number;
+    maxRadius: number;
+  }
+
   let canvasCleanup: (() => void) | null = null;
 
   function initPhysicsCanvas() {
@@ -37,16 +65,93 @@
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
+    const STEP = 22;
+    const INTERACT_RADIUS = 175;
+    const INTERACT_RADIUS_SQ = INTERACT_RADIUS * INTERACT_RADIUS;
+    const STIFFNESS = 0.085;
+    const DAMPING = 0.82;
+    const MAX_DISPLACEMENT = 28;
+    const MAX_RIPPLES = 3;
+    const BUCKET_COUNT = 8;
+    const ALPHA_MIN = 0.08;
+    const ALPHA_MAX = 0.85;
+
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
     let width = 0;
     let height = 0;
     let dpr = 1;
     let rafId = 0;
+    let lastFrame = 0;
     let startTime = performance.now();
-    let pointerX = 0.72;
-    let pointerY = 0.48;
-    let targetX = 0.72;
-    let targetY = 0.48;
+    let isVisible = true;
+    let isTabVisible = !document.hidden;
+
+    let dotCount = 0;
+    let ox = new Float32Array(0);
+    let oy = new Float32Array(0);
+    let px = new Float32Array(0);
+    let py = new Float32Array(0);
+    let vx = new Float32Array(0);
+    let vy = new Float32Array(0);
+    let rad = new Float32Array(0);
+    let isMajor = new Uint8Array(0);
+
+    let bucketIndices: Int32Array[] = Array.from(
+      { length: BUCKET_COUNT },
+      () => new Int32Array(0),
+    );
+    const bucketCounts = new Int32Array(BUCKET_COUNT);
+    let crosshairIndices = new Int32Array(0);
+    let crosshairArms = new Float32Array(0);
+
+    let pointerX = -9999;
+    let pointerY = -9999;
+    let lastPointerX = -9999;
+    let lastPointerY = -9999;
+    let mouseVx = 0;
+    let mouseVy = 0;
+    let pointerTarget = 0;
+    let pointerStrength = 0;
+
+    let ripples: Ripple[] = [];
+
+    function buildLattice() {
+      const cols = Math.floor((width + STEP) / STEP) + 1;
+      const rows = Math.floor((height + STEP) / STEP) + 1;
+      dotCount = cols * rows;
+
+      ox = new Float32Array(dotCount);
+      oy = new Float32Array(dotCount);
+      px = new Float32Array(dotCount);
+      py = new Float32Array(dotCount);
+      vx = new Float32Array(dotCount);
+      vy = new Float32Array(dotCount);
+      rad = new Float32Array(dotCount);
+      isMajor = new Uint8Array(dotCount);
+
+      bucketIndices = Array.from(
+        { length: BUCKET_COUNT },
+        () => new Int32Array(dotCount),
+      );
+      crosshairIndices = new Int32Array(dotCount);
+      crosshairArms = new Float32Array(dotCount);
+
+      let idx = 0;
+      for (let r = 0; r < rows; r++) {
+        const y = r * STEP;
+        const evenRow = r % 2 === 0;
+        for (let c = 0; c < cols; c++) {
+          const x = c * STEP;
+          ox[idx] = x;
+          oy[idx] = y;
+          px[idx] = x;
+          py[idx] = y;
+          isMajor[idx] = evenRow && c % 2 === 0 ? 1 : 0;
+          idx++;
+        }
+      }
+    }
 
     function resize() {
       if (!canvas || !ctx) return;
@@ -57,133 +162,339 @@
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      buildLattice();
     }
 
-    function drawWaveRidges(t: number) {
-      if (!ctx) return;
+    function stepAndDraw(now: number) {
+      if (!ctx || !canvas) return;
+
+      const dt = lastFrame ? Math.max(0.001, Math.min((now - lastFrame) / 1000, 0.05)) : 0.016;
+      lastFrame = now;
+
+      const t = (now - startTime) * 0.001;
+      const stepScale = dt * 60;
+      const damp = Math.pow(DAMPING, stepScale);
+      const spring = STIFFNESS * stepScale;
+
+      pointerStrength += (pointerTarget - pointerStrength) * Math.min(1, dt * 10);
+      mouseVx *= damp;
+      mouseVy *= damp;
+
+      // Advance ripples
+      const activeRipples: Ripple[] = [];
+      for (let i = 0; i < ripples.length; i++) {
+        const r = ripples[i];
+        const age = (now - r.start) * 0.001;
+        if (age <= r.duration) {
+          activeRipples.push(r);
+        }
+      }
+      ripples = activeRipples;
+
       const isDark = document.documentElement.classList.contains('dark');
       const rgb = isDark ? '255, 255, 255' : '10, 10, 10';
-      const fillBg = isDark ? '#0a0a0a' : '#fafafa';
+      const baseAlpha = isDark ? 0.17 : 0.14;
+      const majorBoost = isDark ? 0.09 : 0.08;
 
-      const rows = 28;
-      const cols = 120;
-      const startY = height * 0.24;
-      const endY = height * 0.96;
-      const ridgeCenterX = width < 768 ? 0.58 : 0.7;
+      bucketCounts.fill(0);
+      let crosshairCount = 0;
 
-      for (let r = 0; r < rows; r++) {
-        const v = r / (rows - 1);
-        // Slight perspective spacing: denser at the horizon, more open in foreground
-        const baseY = startY + Math.pow(v, 1.15) * (endY - startY);
-        const depthAlpha = 0.08 + Math.pow(v, 0.9) * (isDark ? 0.34 : 0.24);
+      for (let i = 0; i < dotCount; i++) {
+        const restX = ox[i];
+        const restY = oy[i];
+        const major = isMajor[i] === 1;
 
-        ctx.beginPath();
-        for (let c = 0; c <= cols; c++) {
-          const u = c / cols;
-          const x = u * width;
+        let curX = px[i];
+        let curY = py[i];
+        let velX = vx[i];
+        let velY = vy[i];
 
-          // Gaussian ridge envelope centered on the right-center stage
-          const dx = (u - ridgeCenterX) / (width < 768 ? 0.42 : 0.32);
-          const dy = (v - 0.52) / 0.48;
-          const envelope = Math.exp(-(dx * dx * 0.85 + dy * dy * 0.7));
+        let prox = 0;
+        let ripplePulse = 0;
 
-          // Smooth multi-harmonic travelling wave
-          const wave =
-            Math.sin(u * 10.5 - t * 0.65 + v * 5.2) * 26 +
-            Math.cos(u * 17.0 + t * 0.42 - v * 7.5) * 13 +
-            Math.sin(u * 5.5 + t * 0.3 + v * 2.4) * 18;
+        if (!reducedMotion) {
+          // Pointer repulsion + cursor wake
+          if (pointerStrength > 0.01) {
+            const dx = curX - pointerX;
+            const dy = curY - pointerY;
+            const distSq = dx * dx + dy * dy;
+            if (distSq < INTERACT_RADIUS_SQ) {
+              const dist = Math.sqrt(distSq);
+              const u = 1 - dist / INTERACT_RADIUS;
+              const falloff = u * u;
+              prox = u;
 
-          // Subtle pointer-induced standing-wave lift
-          const pdx = (u - pointerX) / 0.16;
-          const pdy = (v - pointerY) / 0.22;
-          const pointerLift = Math.exp(-(pdx * pdx + pdy * pdy)) * 22;
+              const invDist = dist > 0.5 ? 1 / dist : 0;
+              const push = falloff * 2.4 * pointerStrength * stepScale;
+              velX += dx * invDist * push + mouseVx * falloff * 0.065 * pointerStrength;
+              velY += dy * invDist * push + mouseVy * falloff * 0.065 * pointerStrength;
+            }
+          }
 
-          const elevation = (envelope * (wave + 24) + pointerLift) * (0.45 + 0.55 * v);
-          const y = baseY - elevation;
+          // Click / logo-trigger shockwave ripples
+          for (let r = 0; r < ripples.length; r++) {
+            const rip = ripples[r];
+            const age = Math.max(0, (now - rip.start) * 0.001);
+            const progress = Math.min(1, age / rip.duration);
+            const ripRadius = progress * rip.maxRadius;
+            const band = 56;
+            const dx = curX - rip.x;
+            const dy = curY - rip.y;
+            const distSq = dx * dx + dy * dy;
+            const minR = Math.max(0, ripRadius - band);
+            const maxR = ripRadius + band;
+            if (distSq >= minR * minR && distSq <= maxR * maxR) {
+              const dist = Math.sqrt(distSq);
+              const delta = Math.abs(dist - ripRadius);
+              if (delta < band) {
+                const local = 1 - delta / band;
+                const fade = Math.pow(1 - progress, 1.25);
+                const strength = local * fade;
+                if (strength > ripplePulse) ripplePulse = strength;
+                const invDist = dist > 0.5 ? 1 / dist : 0;
+                const ripPush = strength * 2.2 * stepScale;
+                velX += dx * invDist * ripPush;
+                velY += dy * invDist * ripPush;
+              }
+            }
+          }
 
-          if (c === 0) ctx.moveTo(x, y);
-          else ctx.lineTo(x, y);
+          // Spring-damper restoration
+          velX = (velX + (restX - curX) * spring) * damp;
+          velY = (velY + (restY - curY) * spring) * damp;
+          curX += velX;
+          curY += velY;
+
+          // Clamp max displacement from rest
+          const dispX = curX - restX;
+          const dispY = curY - restY;
+          const dispSq = dispX * dispX + dispY * dispY;
+          if (dispSq > MAX_DISPLACEMENT * MAX_DISPLACEMENT) {
+            const scale = MAX_DISPLACEMENT / Math.sqrt(dispSq);
+            curX = restX + dispX * scale;
+            curY = restY + dispY * scale;
+          }
+
+          px[i] = curX;
+          py[i] = curY;
+          vx[i] = velX;
+          vy[i] = velY;
         }
 
-        // Occlusion fill beneath each ridge for crisp sculptural depth
-        ctx.lineTo(width, height + 40);
-        ctx.lineTo(0, height + 40);
-        ctx.closePath();
-        ctx.fillStyle = fillBg;
+        const breath = reducedMotion
+          ? 0
+          : Math.sin(restX * 0.011 + restY * 0.013 - t * 0.9) * 0.05;
+
+        const activeBoost = Math.max(prox * 0.62, ripplePulse * 0.68);
+        const alpha = Math.max(
+          ALPHA_MIN,
+          Math.min(ALPHA_MAX, baseAlpha + (major ? majorBoost : 0) + breath + activeBoost),
+        );
+
+        const baseR = major ? 1.65 : 1.1;
+        const boostR = major ? 1.55 : 1.25;
+        rad[i] = baseR + Math.max(prox, ripplePulse) * boostR;
+
+        const norm = (alpha - ALPHA_MIN) / (ALPHA_MAX - ALPHA_MIN);
+        const bucket = Math.max(0, Math.min(BUCKET_COUNT - 1, Math.floor(norm * BUCKET_COUNT)));
+        const count = bucketCounts[bucket];
+        bucketIndices[bucket][count] = i;
+        bucketCounts[bucket] = count + 1;
+
+        if (major && (prox > 0.32 || ripplePulse > 0.28)) {
+          const crossStrength = Math.max(prox, ripplePulse);
+          crosshairIndices[crosshairCount] = i;
+          crosshairArms[crosshairCount] = 3 + crossStrength * 4;
+          crosshairCount++;
+        }
+      }
+
+      ctx.clearRect(0, 0, width, height);
+
+      // Batched dot fills by opacity bucket (at most BUCKET_COUNT fill calls)
+      for (let b = 0; b < BUCKET_COUNT; b++) {
+        const count = bucketCounts[b];
+        if (count === 0) continue;
+
+        const tierAlpha = ALPHA_MIN + ((b + 0.5) / BUCKET_COUNT) * (ALPHA_MAX - ALPHA_MIN);
+        ctx.fillStyle = `rgba(${rgb}, ${tierAlpha.toFixed(3)})`;
+        ctx.beginPath();
+
+        const indices = bucketIndices[b];
+        for (let k = 0; k < count; k++) {
+          const idx = indices[k];
+          const x = px[idx];
+          const y = py[idx];
+          const r = rad[idx];
+          ctx.moveTo(x + r, y);
+          ctx.arc(x, y, r, 0, Math.PI * 2);
+        }
         ctx.fill();
+      }
 
-        // Stroke only the ridge crest
+      // Batched architectural '+' crosshairs on energized 44px major nodes
+      if (crosshairCount > 0) {
+        const crossAlpha = isDark ? 0.52 : 0.44;
+        ctx.strokeStyle = `rgba(${rgb}, ${crossAlpha})`;
+        ctx.lineWidth = 1;
         ctx.beginPath();
-        for (let c = 0; c <= cols; c++) {
-          const u = c / cols;
-          const x = u * width;
-          const dx = (u - ridgeCenterX) / (width < 768 ? 0.42 : 0.32);
-          const dy = (v - 0.52) / 0.48;
-          const envelope = Math.exp(-(dx * dx * 0.85 + dy * dy * 0.7));
-          const wave =
-            Math.sin(u * 10.5 - t * 0.65 + v * 5.2) * 26 +
-            Math.cos(u * 17.0 + t * 0.42 - v * 7.5) * 13 +
-            Math.sin(u * 5.5 + t * 0.3 + v * 2.4) * 18;
-          const pdx = (u - pointerX) / 0.16;
-          const pdy = (v - pointerY) / 0.22;
-          const pointerLift = Math.exp(-(pdx * pdx + pdy * pdy)) * 22;
-          const elevation = (envelope * (wave + 24) + pointerLift) * (0.45 + 0.55 * v);
-          const y = baseY - elevation;
-          if (c === 0) ctx.moveTo(x, y);
-          else ctx.lineTo(x, y);
+        for (let k = 0; k < crosshairCount; k++) {
+          const idx = crosshairIndices[k];
+          const x = px[idx];
+          const y = py[idx];
+          const arm = crosshairArms[k];
+          ctx.moveTo(x - arm, y);
+          ctx.lineTo(x + arm, y);
+          ctx.moveTo(x, y - arm);
+          ctx.lineTo(x, y + arm);
         }
-        ctx.strokeStyle = `rgba(${rgb}, ${depthAlpha.toFixed(3)})`;
-        ctx.lineWidth = r % 5 === 0 ? 1.35 : 1;
         ctx.stroke();
       }
     }
 
-    function renderFrame(now: number) {
-      if (!ctx || !canvas) return;
-      const t = (now - startTime) * 0.001;
-      pointerX += (targetX - pointerX) * 0.06;
-      pointerY += (targetY - pointerY) * 0.06;
+    function loop(now: number) {
+      rafId = 0;
+      if (!isVisible || !isTabVisible || reducedMotion) return;
+      stepAndDraw(now);
+      rafId = requestAnimationFrame(loop);
+    }
 
-      ctx.clearRect(0, 0, width, height);
-      drawWaveRidges(t);
+    function ensureRunning() {
+      if (reducedMotion || !isVisible || !isTabVisible || rafId !== 0) return;
+      lastFrame = 0;
+      rafId = requestAnimationFrame(loop);
+    }
 
-      if (!reducedMotion) {
-        rafId = requestAnimationFrame(renderFrame);
+    function stopRunning() {
+      if (rafId !== 0) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
       }
     }
 
     function onPointerMove(e: PointerEvent) {
       if (!canvas) return;
       const rect = canvas.getBoundingClientRect();
-      targetX = Math.max(0.1, Math.min(0.95, (e.clientX - rect.left) / rect.width));
-      targetY = Math.max(0.1, Math.min(0.9, (e.clientY - rect.top) / rect.height));
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      const inside =
+        e.clientX >= rect.left &&
+        e.clientX <= rect.right &&
+        e.clientY >= rect.top &&
+        e.clientY <= rect.bottom;
+
+      if (inside) {
+        if (lastPointerX > -9000) {
+          mouseVx = Math.max(-45, Math.min(45, x - lastPointerX));
+          mouseVy = Math.max(-45, Math.min(45, y - lastPointerY));
+        }
+        pointerX = x;
+        pointerY = y;
+        lastPointerX = x;
+        lastPointerY = y;
+        pointerTarget = 1;
+      } else {
+        pointerTarget = 0;
+        lastPointerX = -9999;
+        lastPointerY = -9999;
+      }
     }
+
+    function onPointerLeave() {
+      pointerTarget = 0;
+      lastPointerX = -9999;
+      lastPointerY = -9999;
+    }
+
+    function onPointerDown(e: PointerEvent) {
+      if (!canvas || reducedMotion) return;
+      const rect = canvas.getBoundingClientRect();
+      if (e.clientY < rect.top || e.clientY > rect.bottom) return;
+
+      const target = e.target instanceof Element ? e.target : null;
+      const isLogoClick = Boolean(
+        target?.closest('[data-logo-trigger], [data-wordmark-link]'),
+      );
+
+      if (ripples.length >= MAX_RIPPLES) {
+        ripples.shift();
+      }
+      ripples.push({
+        x: e.clientX - rect.left,
+        y: e.clientY - rect.top,
+        start: performance.now(),
+        duration: isLogoClick ? 1.15 : 0.9,
+        maxRadius: isLogoClick
+          ? Math.hypot(width, height) * 0.58
+          : Math.min(460, Math.hypot(width, height) * 0.42),
+      });
+    }
+
+    function onVisibilityChange() {
+      isTabVisible = !document.hidden;
+      if (isTabVisible) {
+        ensureRunning();
+      } else {
+        stopRunning();
+      }
+    }
+
+    function onResize() {
+      resize();
+      if (reducedMotion) {
+        stepAndDraw(performance.now());
+      }
+    }
+
+    const intersectionObserver = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (!entry) return;
+        isVisible = entry.isIntersecting;
+        if (isVisible) {
+          ensureRunning();
+        } else {
+          stopRunning();
+        }
+      },
+      { threshold: 0.01 },
+    );
 
     const themeObserver = new MutationObserver(() => {
       if (reducedMotion) {
-        renderFrame(startTime + 2400);
+        stepAndDraw(performance.now());
       }
     });
 
     resize();
-    window.addEventListener('resize', resize);
+    intersectionObserver.observe(canvas);
+    window.addEventListener('resize', onResize);
     window.addEventListener('pointermove', onPointerMove, { passive: true });
+    window.addEventListener('pointerdown', onPointerDown, { passive: true });
+    window.addEventListener('blur', onPointerLeave);
+    document.documentElement.addEventListener('pointerleave', onPointerLeave);
+    document.addEventListener('visibilitychange', onVisibilityChange);
     themeObserver.observe(document.documentElement, {
       attributes: true,
       attributeFilter: ['class'],
     });
 
     if (reducedMotion) {
-      renderFrame(startTime + 2400);
+      stepAndDraw(performance.now());
     } else {
-      rafId = requestAnimationFrame(renderFrame);
+      ensureRunning();
     }
 
     canvasCleanup = () => {
-      if (rafId) cancelAnimationFrame(rafId);
-      window.removeEventListener('resize', resize);
-      window.removeEventListener('pointermove', onPointerMove);
+      stopRunning();
+      intersectionObserver.disconnect();
       themeObserver.disconnect();
+      window.removeEventListener('resize', onResize);
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('blur', onPointerLeave);
+      document.documentElement.removeEventListener('pointerleave', onPointerLeave);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
     };
   }
 

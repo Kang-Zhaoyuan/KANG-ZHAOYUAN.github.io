@@ -1,11 +1,10 @@
 ---
 interface Props {
   href?: string;
-  variant?: 'primary' | 'on-dark';
+  variant?: 'primary';
   class?: string;
   target?: string;
   rel?: string;
-  download?: string | boolean;
 }
 
 const {
@@ -14,7 +13,6 @@ const {
   class: className,
   target,
   rel,
-  download,
 } = Astro.props;
 
 const base =
@@ -22,7 +20,6 @@ const base =
 
 const variants = {
   primary: 'bg-accent text-accent-ink hover:bg-accent-hover',
-  'on-dark': 'bg-[#fafafa] text-[#0a0a0a] hover:bg-[#e5e5e5]',
 };
 
 const classes = [base, variants[variant], className].filter(Boolean).join(' ');
@@ -34,7 +31,6 @@ const Tag = href ? 'a' : 'button';
   href={href}
   target={target}
   rel={rel}
-  download={download}
 >
   <slot />
 </Tag>
