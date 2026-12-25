@@ -177,9 +177,15 @@
 
         ctx.clearRect(0, 0, width, height);
 
-        // 1. Batched architectural grid shockwaves
-        const gridStep = 44;
+        // 1. Batched starry dot-lattice ripples (matches homepage hero style)
+        const gridStep = 22;
+        const majorStep = 44;
+        const band = 56;
+        const tierAlphas = [0.16, 0.36, 0.58, 0.78];
+        const tierBuckets = [[], [], [], []];
+        const crosshairBatch = [];
         const nextRipples = [];
+
         for (let i = 0; i < ripples.length; i++) {
           const r = ripples[i];
           const age = Math.max(0, (now - r.start) / 1000);
@@ -188,7 +194,6 @@
 
           const progress = Math.min(1, age / r.duration);
           const radius = progress * r.maxRadius;
-          const band = 44;
           const fade = Math.pow(1 - progress, 1.35);
 
           if (radius > 0.5) {
@@ -209,30 +214,75 @@
           const minY = Math.max(0, Math.floor((r.y - maxR) / gridStep) * gridStep);
           const maxY = Math.min(height, Math.ceil((r.y + maxR) / gridStep) * gridStep);
 
-          ctx.beginPath();
+          tierBuckets[0].length = 0;
+          tierBuckets[1].length = 0;
+          tierBuckets[2].length = 0;
+          tierBuckets[3].length = 0;
+          crosshairBatch.length = 0;
+
           for (let gx = minX; gx <= maxX; gx += gridStep) {
             const dx = gx - r.x;
             const dxSq = dx * dx;
+            const evenX = gx % majorStep === 0;
             for (let gy = minY; gy <= maxY; gy += gridStep) {
               const dy = gy - r.y;
               const distSq = dxSq + dy * dy;
               if (distSq < minRSq || distSq > maxRSq) continue;
-              const delta = Math.abs(Math.sqrt(distSq) - radius);
+              const dist = Math.sqrt(distSq);
+              const delta = Math.abs(dist - radius);
               if (delta < band) {
                 const local = 1 - delta / band;
-                if (local > 0.18) {
-                  const arm = 3 + local * 4;
-                  ctx.moveTo(gx - arm, gy);
-                  ctx.lineTo(gx + arm, gy);
-                  ctx.moveTo(gx, gy - arm);
-                  ctx.lineTo(gx, gy + arm);
+                const strength = local * fade;
+                if (strength <= 0.06) continue;
+
+                const major = evenX && gy % majorStep === 0;
+                const invDist = dist > 0.5 ? 1 / dist : 0;
+                const push = r.reduced ? 0 : local * local * 11 * fade;
+                const px = gx + dx * invDist * push;
+                const py = gy + dy * invDist * push;
+
+                const dotR = (major ? 1.65 : 1.1) + strength * (major ? 1.55 : 1.25);
+                const alpha = Math.min(0.85, strength * (major ? 0.82 : 0.62));
+                const tierIdx = alpha < 0.26 ? 0 : alpha < 0.47 ? 1 : alpha < 0.68 ? 2 : 3;
+                tierBuckets[tierIdx].push(px, py, dotR);
+
+                if (major && strength > 0.28) {
+                  crosshairBatch.push(px, py, 3 + strength * 4);
                 }
               }
             }
           }
-          ctx.strokeStyle = 'rgba(' + rgb + ', ' + (0.58 * fade).toFixed(3) + ')';
-          ctx.lineWidth = 1;
-          ctx.stroke();
+
+          for (let t = 0; t < 4; t++) {
+            const list = tierBuckets[t];
+            if (list.length === 0) continue;
+            ctx.fillStyle = 'rgba(' + rgb + ', ' + tierAlphas[t] + ')';
+            ctx.beginPath();
+            for (let k = 0; k < list.length; k += 3) {
+              const px = list[k];
+              const py = list[k + 1];
+              const dotR = list[k + 2];
+              ctx.moveTo(px + dotR, py);
+              ctx.arc(px, py, dotR, 0, Math.PI * 2);
+            }
+            ctx.fill();
+          }
+
+          if (crosshairBatch.length > 0) {
+            ctx.strokeStyle = 'rgba(' + rgb + ', ' + ((isDark ? 0.52 : 0.44) * fade).toFixed(3) + ')';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            for (let k = 0; k < crosshairBatch.length; k += 3) {
+              const px = crosshairBatch[k];
+              const py = crosshairBatch[k + 1];
+              const arm = crosshairBatch[k + 2];
+              ctx.moveTo(px - arm, py);
+              ctx.lineTo(px + arm, py);
+              ctx.moveTo(px, py - arm);
+              ctx.lineTo(px, py + arm);
+            }
+            ctx.stroke();
+          }
         }
         ripples = nextRipples;
 
@@ -371,6 +421,7 @@
             start: now,
             duration: duration,
             maxRadius: maxRadius,
+            reduced: reduced,
           });
         }
       }
